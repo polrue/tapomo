@@ -318,6 +318,7 @@ function renderSettings() {
     $('crypt-status').textContent = t(on ? 'crypt.on' : 'crypt.off');
     $('crypt-btn').hidden = on;
   }).catch(showError);
+  renderBackups().catch(showError);
 }
 
 function renderTabs() {
@@ -476,6 +477,8 @@ function bindControls() {
     }
   });
 
+  Backup.init();
+
   $('exclusion-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const exe = $('exclusion-input').value.trim();
@@ -484,6 +487,98 @@ function bindControls() {
     $('exclusion-input').value = '';
     renderExclusions().catch(showError);
   });
+}
+
+// ---------------------------------------------------------------- backups
+
+// «Copia de seguridad»: save a copy, restore one (with an in-page confirmation), and the automatic copies.
+const Backup = (() => {
+  let pending = null; // path of the copy waiting for the user's «sí»
+
+  const errorText = (e) => {
+    const key = `backup.err.${String(e)}`;
+    return t(key) === key ? t('backup.err.failed') : t(key);
+  };
+  function note(text) {
+    $('backup-note').textContent = text;
+    $('backup-note').hidden = !text;
+  }
+  function ask(path, name) {
+    pending = path;
+    $('backup-confirm-text').textContent = t('backup.confirm', { name });
+    $('backup-confirm').hidden = false;
+    $('backup-confirm-yes').focus();
+  }
+  function close() {
+    pending = null;
+    $('backup-confirm').hidden = true;
+  }
+  async function save() {
+    note('');
+    try {
+      const path = await invoke('save_backup');
+      if (path) note(t('backup.saved', { path }));
+    } catch (e) {
+      note(errorText(e));
+    }
+  }
+  async function pick() {
+    note('');
+    close();
+    try {
+      const file = await invoke('pick_backup');
+      if (file) ask(file.path, file.name);
+    } catch (e) {
+      note(errorText(e));
+    }
+  }
+  async function restore() {
+    const path = pending;
+    if (!path) return;
+    close();
+    note(t('backup.working'));
+    ['backup-save', 'backup-restore', 'backup-confirm-yes'].forEach((id) => { $(id).disabled = true; });
+    try {
+      await invoke('restore_backup', { path }); // Tapomo restarts itself when it is done
+    } catch (e) {
+      note(errorText(e));
+      ['backup-save', 'backup-restore', 'backup-confirm-yes'].forEach((id) => { $(id).disabled = false; });
+    }
+  }
+  function init() {
+    $('backup-save').addEventListener('click', save);
+    $('backup-restore').addEventListener('click', pick);
+    $('backup-confirm-yes').addEventListener('click', restore);
+    $('backup-confirm-no').addEventListener('click', close);
+  }
+  return { init, ask };
+})();
+
+async function renderBackups() {
+  const list = $('backup-list');
+  const copies = await invoke('list_backups');
+  list.replaceChildren();
+  if (!copies.length) {
+    const li = document.createElement('li');
+    li.className = 'hint';
+    li.textContent = t('backup.list.empty');
+    list.append(li);
+    return;
+  }
+  for (const c of copies) {
+    const [y, m, d] = c.date.split('-').map(Number);
+    const date = new Date(y, m - 1, d).toLocaleDateString(document.documentElement.lang, { day: 'numeric', month: 'short', year: 'numeric' });
+    const li = document.createElement('li');
+    const label = document.createElement('span');
+    label.textContent = t(c.kind === 'auto' ? 'backup.item.auto' : 'backup.item.safety', { version: c.version, date });
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'ghost';
+    btn.textContent = t('backup.item.restore');
+    btn.addEventListener('click', () => Backup.ask(c.path, c.name));
+    li.append(label, btn);
+    list.append(li);
+  }
 }
 
 // ---------------------------------------------------------------- live bar

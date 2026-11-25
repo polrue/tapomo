@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod backup;
 mod badges;
 mod catalog;
 mod commands;
@@ -69,6 +70,7 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
         .plugin(log_plugin())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--minimized"])))
@@ -117,6 +119,10 @@ fn main() {
             commands::pet_trace,
             commands::fit_window,
             commands::is_store_build,
+            backup::list_backups,
+            backup::save_backup,
+            backup::pick_backup,
+            backup::restore_backup,
             updater::check_update,
             updater::install_update,
             updater::pet_update_notice,
@@ -156,11 +162,17 @@ fn main() {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
             let db_path = data_dir.join("tapomo.db");
+            // «Recuperar copia» left a restored database ready: swap it in before anything opens the file.
+            let restored = backup::apply_pending_restore(&db_path, &app.package_info().version.to_string());
             // "Cifrar la base de datos" left an encrypted copy ready: swap it in before opening.
             match keystore::finish_pending(&db_path) {
                 Ok(true) => log::info!("database is now encrypted"),
                 Ok(false) => {}
                 Err(e) => log::error!("could not finish encrypting the database: {e}"),
+            }
+            // First run of a new version: keep a copy of the data as it is, before `open` migrates it.
+            if !restored {
+                backup::before_update(&db_path, &app.package_info().version.to_string());
             }
             log::info!("database: {}", db_path.display());
             let conn = db::open(&db_path)?;

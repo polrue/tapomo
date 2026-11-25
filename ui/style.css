@@ -185,6 +185,11 @@ button:hover { background: var(--accent-strong); }
 .check { display: flex; align-items: center; gap: 10px; margin: 10px 0 2px; cursor: pointer; }
 .check input { accent-color: var(--accent-strong); width: 18px; height: 18px; }
 
+.backup-confirm { background: var(--bg); border: 1px solid var(--accent); border-radius: 12px; padding: 4px 14px; margin: 8px 0; }
+.backup-list-title { margin: 12px 0 4px; font-size: 0.9rem; }
+.backup-list { list-style: none; padding: 0; margin: 4px 0 8px; }
+.backup-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: 0.9rem; }
+.backup-list .hint { margin: 0; }
 .chips { list-style: none; padding: 0; margin: 8px 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .chips li { display: flex; align-items: center; gap: 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 3px 4px 3px 12px; }
 .chips button { background: none; color: var(--muted); padding: 0 8px; border-radius: 999px; font-size: 1.1rem; line-height: 1.4; }

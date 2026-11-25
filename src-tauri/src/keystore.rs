@@ -28,7 +28,7 @@ fn hex(key: &[u8]) -> String {
 }
 
 /// The `PRAGMA key` value for a raw key (no key derivation: the key is already random).
-fn key_literal(key: &[u8]) -> String {
+pub(crate) fn key_literal(key: &[u8]) -> String {
     format!("\"x'{}'\"", hex(key))
 }
 
@@ -135,6 +135,11 @@ pub fn prepare(conn: &Connection, db: &Path) -> io::Result<()> {
         return Err(io::Error::other(e));
     }
     fs::write(pending_key(db), dpapi::protect(&key)?)
+}
+
+/// An encrypted copy is waiting for the next start (see [`finish_pending`]).
+pub fn has_pending(db: &Path) -> bool {
+    pending_db(db).exists() || pending_key(db).exists()
 }
 
 /// On start, before opening: swap in a pending encrypted copy. Returns true if it did.

@@ -8,6 +8,9 @@ use tapomo_core::Burst;
 
 const DEFAULT_EXCLUSIONS: [&str; 4] = ["KeePass.exe", "KeePassXC.exe", "1Password.exe", "Bitwarden.exe"];
 
+/// Schema version `migrate` ends at (`PRAGMA user_version`). A copy newer than this comes from a newer Tapomo.
+pub const SCHEMA_VERSION: i64 = 12;
+
 pub fn open(path: &Path) -> rusqlite::Result<Connection> {
     let conn = Connection::open(path)?;
     // An encrypted database is unlocked first; a key that can't be read leaves it locked and the

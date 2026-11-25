@@ -421,6 +421,23 @@
       <p class="hint" id="crypt-status"></p>
       <p><button type="button" class="ghost" id="crypt-btn" data-i18n="crypt.button"></button></p>
 
+      <h3 data-i18n="backup.title"></h3>
+      <p class="hint" data-i18n="backup.hint"></p>
+      <p>
+        <button type="button" class="ghost" id="backup-save" data-i18n="backup.save"></button>
+        <button type="button" class="ghost" id="backup-restore" data-i18n="backup.restore"></button>
+      </p>
+      <p class="hint" id="backup-note" aria-live="polite" hidden></p>
+      <div class="backup-confirm" id="backup-confirm" role="alertdialog" aria-labelledby="backup-confirm-text" hidden>
+        <p id="backup-confirm-text"></p>
+        <p>
+          <button type="button" id="backup-confirm-yes" data-i18n="backup.confirm.yes"></button>
+          <button type="button" class="ghost" id="backup-confirm-no" data-i18n="backup.confirm.no"></button>
+        </p>
+      </div>
+      <h4 class="backup-list-title" data-i18n="backup.list.title"></h4>
+      <ul class="backup-list" id="backup-list"></ul>
+
       <h3 data-i18n="social.title"></h3>
       <label class="check"><input id="s-social-stats" type="checkbox"><span data-i18n="social.stats"></span></label>
       <p class="hint" data-i18n="social.stats.hint"></p>
