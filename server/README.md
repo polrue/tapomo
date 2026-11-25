@@ -10,7 +10,7 @@ Las dos funciones son **opcionales y vienen desactivadas** en la app. Antes de a
 |---|---|---|
 | `weekly_stats` | Por instalación y semana ISO: identificador aleatorio de instalación (UUID v4 que genera la app, sin relación con nada más), semana (`2026-W42`), idioma de la app (`es`/`en`), ppm media, ppm pico, precisión (0–1) y minutos activos. | 26 semanas, o hasta que pulses «Borrar mis datos». |
 | `stats_histogram` | Recuentos agregados por semana, idioma y ppm entera. Sirve para el percentil sin leer la tabla de arriba. Sin identificadores. | 26 semanas. Se rehace cada hora. |
-| `leagues` | Código de 8 caracteres, nombre de la liga (≤ 40) y semana de creación. | Mientras tenga miembros. Una liga sin ninguna puntuación en 12 semanas (y creada hace más de 12) se borra. |
+| `leagues` | Código de 8 caracteres, nombre de la liga (≤ 40), semana de creación y, desde la 1.2.0, el miembro propietario (el que la creó; vacío en las ligas anteriores o si el propietario se va). | Mientras tenga miembros. Una liga sin ninguna puntuación en 12 semanas (y creada hace más de 12) se borra. |
 | `members` | Identificador aleatorio, liga, apodo (≤ 24) y el **SHA-256** del secreto del miembro, más la semana en que entró. | Hasta que sales de la liga (o la liga caduca). |
 | `league_scores` | XP semanal de cada miembro. | 12 semanas, o hasta que sales de la liga. |
 | `rate_limits` | Contadores de peticiones. La clave es `SHA-256(sal secreta, ventana, IP)`: cambia cada 10 minutos y no se puede revertir sin la sal. | Se borran cada hora. |
@@ -38,13 +38,18 @@ Todas las respuestas llevan `Cache-Control: no-store`. Los errores son `{"error"
 | `POST /v1/leagues/:code/score` | `{member_id, member_secret, week, xp}` | `204`. Sobrescribe la XP de esa semana. |
 | `GET /v1/leagues/:code?week=…` | Cabecera `Authorization: Bearer <member_id>.<member_secret>` | `{name, week, members: [{nickname, xp, up}]}` ordenado por XP. Sin `week`, la semana actual. |
 | `DELETE /v1/leagues/:code/members/me` | Misma cabecera | `204`. Borra el miembro y sus puntuaciones; si la liga se queda vacía, también la liga. |
+| `DELETE /v1/leagues/:code/members/:member_id` | Cabecera `Authorization` del **propietario** | `204`. El propietario expulsa a otro miembro y se borran sus puntuaciones. `403 not_owner` si quien llama no es el propietario (o la liga no tiene); `400 cannot_remove_self` si es él mismo (para irse, `members/me`); `404` si ese miembro no está en la liga. Sin lista de bloqueo: el expulsado puede volver a entrar con el código (su app recibirá `401` en la siguiente llamada). |
 
 Cualquier otra ruta o método → `404`.
 
-**Validación** (todo lo que no cumpla → `400`, campos desconocidos incluidos; cuerpo > 2 KB → `413`; sin `Content-Type: application/json` → `415`):
+**Validación** (formato incorrecto → `400`, campos desconocidos incluidos; números fuera de rango, incoherentes → `422` con código; cuerpo > 2 KB → `413`; sin `Content-Type: application/json` → `415`):
 
 - `install_id`: UUID v4. `lang`: `es` o `en`. `week`: `YYYY-Www` que exista (la W53 solo en años que la tienen).
-- Plausibilidad: `avg_wpm` 0–250, `peak_wpm` 0–300, media ≤ pico, `accuracy` 0–1, `active_min` entero 0–10 080, `xp` entero 0–5600 (7 × 800).
+- Plausibilidad (`422`, nunca se recorta en silencio; códigos `implausible_<campo>`; los topes están en `LIMITS`):
+  - `avg_wpm` 0–200, `peak_wpm` 0–250, media ≤ pico, `accuracy` 0–1 (antes 250/300; el `CHECK` del esquema sigue en 250/300 para no migrar). `GET /stats/percentile` acepta hasta 250 para que un cliente 1.1.x con media alta siga recibiendo respuesta.
+  - `active_min` entero, ≤ minutos transcurridos de la semana ISO (desde el lunes del huso más adelantado, UTC+14) + 15 min de margen, y ≤ 16 h × días empezados. Si llega un total menor que el guardado (p. ej. tras restaurar una copia), se acepta (`204`) pero se conserva el mayor (`MAX`).
+  - `xp` entero ≤ 1 500 + 400 × días empezados de la semana (máx. 4 300). Base: `docs/xp.md` da 290 XP/día de fuentes recurrentes con tope diario (escribir 150, objetivo 30, racha 20, récords 20, retos 45, pleno 15, atajos A 10); 110 más cubren lecciones y niveles de atajos, que no tienen tope diario; 1 500 por semana cubren logros y otras fuentes únicas. No se relaciona con los minutos activos porque el envío de liga no los lleva y la mayor parte de la XP (objetivo, racha, retos, logros) no es proporcional al tiempo escrito. Un total menor que el guardado se acepta (`204`) y se conserva el mayor (`MAX`).
+  - Los campos del cuerpo no cambian: los clientes 1.1.x siguen funcionando.
 - Para escribir (`stats` y `score`) solo se aceptan **la semana actual o la anterior**, con 14 h de margen para cualquier huso horario.
 - Nombre y apodo: se recortan espacios y se normalizan (NFC); se rechazan caracteres de control e invisibles (p. ej. cambios de dirección de texto). Apodo único por liga sin distinguir mayúsculas ni formas de ancho completo (NFKC + minúsculas).
 - Códigos de liga: 8 caracteres de `23456789ABCDEFGHJKMNPQRSTVWXYZ` (sin 0/O, 1/I/L ni U), aleatorios con `crypto.getRandomValues`: 30⁸ ≈ 6,6 · 10¹¹ códigos. Se aceptan en minúsculas. Unirse está limitado a 20 intentos por IP cada 10 min, así que adivinar códigos no es práctico. Aun así, ver la clasificación exige ser miembro.
@@ -111,9 +116,12 @@ Coste: **0 €** en el plan gratuito de Workers + D1 (condiciones de octubre de 
 
 Cambios futuros del esquema: añadir sentencias idempotentes (`CREATE … IF NOT EXISTS`, `ALTER TABLE` en un archivo aparte) y volver a ejecutar el paso 5 con ese archivo.
 
+**Migraciones** (en `migrations/`, una sola vez cada una sobre una base ya desplegada; `schema.sql` ya incluye todo para bases nuevas):
+- `001-league-owner.sql` (1.2.0): añade `leagues.owner_member_id`. `npx wrangler d1 execute tapomo --remote --file=migrations/001-league-owner.sql` **antes** de desplegar el Worker de la 1.2.0. Las ligas existentes quedan sin propietario.
+
 ## Lo que la app tendrá que hacer (no incluido aquí)
 
 - Generar el `install_id` con un UUID v4 aleatorio al activar las estadísticas, y uno nuevo si se borran los datos.
 - Guardar `member_id` y `member_secret` de cada liga solo en el equipo.
 - Mostrar el percentil solo si es favorable; si no, enseñar el progreso propio.
-- Llamar a `DELETE /v1/stats/:install_id` desde «Borrar mis datos», y a `DELETE …/members/me` al salir de una liga.
+- Llamar a `DELETE /v1/stats/:install_id` desde «Borrar mis datos», y a `DELETE …/members/me` al salir de una liga. Si la expulsan (`401` en una liga que tenía), olvidarla en local.

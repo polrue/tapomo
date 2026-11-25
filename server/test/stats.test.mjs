@@ -27,14 +27,8 @@ test('POST /v1/stats validates every field and plausibility', async () => {
     [{ week: shiftWeek(thisWeek(), -3) }, 'week_not_writable'],
     [{ week: shiftWeek(thisWeek(), 2) }, 'week_not_writable'],
     [{ lang: 'fr' }, 'invalid_lang'],
-    [{ avg_wpm: 251, peak_wpm: 300 }, 'implausible_avg_wpm'],
-    [{ avg_wpm: -1 }, 'implausible_avg_wpm'],
     [{ avg_wpm: '40' }, 'invalid_avg_wpm'],
-    [{ peak_wpm: 301 }, 'implausible_peak_wpm'],
-    [{ avg_wpm: 90, peak_wpm: 80 }, 'implausible_avg_wpm'],
-    [{ accuracy: 1.01 }, 'implausible_accuracy'],
     [{ accuracy: null }, 'invalid_accuracy'],
-    [{ active_min: 7 * 24 * 60 + 1 }, 'implausible_active_min'],
     [{ active_min: 10.5 }, 'invalid_active_min'],
     [{ email: 'a@b.c' }, 'unknown_field:email'],
   ];
@@ -51,10 +45,65 @@ test('POST /v1/stats validates every field and plausibility', async () => {
   assert.equal((await call(env, 'POST', '/v1/stats', { raw: JSON.stringify(stats()), headers: { 'Content-Type': 'text/plain' } })).status, 415);
   const big = await call(env, 'POST', '/v1/stats', { raw: JSON.stringify({ ...stats(), pad: 'x'.repeat(3000) }), headers: { 'Content-Type': 'application/json' } });
   assert.equal(big.status, 413);
-  // Boundaries are accepted.
-  assert.equal((await call(env, 'POST', '/v1/stats', { body: stats({ avg_wpm: 250, peak_wpm: 300, accuracy: 1, active_min: 10080 }) })).status, 204);
+  // Boundaries are accepted (last week is complete, so its whole 10 080 minutes would be allowed by elapsed time,
+  // but 16 h/day caps it at 6 720).
+  assert.equal((await call(env, 'POST', '/v1/stats', { body: stats({ week: lastWeek(), avg_wpm: 200, peak_wpm: 250, accuracy: 1, active_min: 7 * 960 }) })).status, 204);
   assert.equal((await call(env, 'POST', '/v1/stats', { body: stats({ avg_wpm: 0, peak_wpm: 0, accuracy: 0, active_min: 0 }) })).status, 204);
   assert.equal(env.DB.rows('SELECT COUNT(*) AS n FROM weekly_stats')[0].n, 2);
+});
+
+test('POST /v1/stats rejects implausible numbers with 422 and a code', async () => {
+  const env = makeEnv();
+  const w = lastWeek(); // a complete week: only the absolute caps matter here
+  for (const [patch, error] of [
+    [{ avg_wpm: 201, peak_wpm: 250 }, 'implausible_avg_wpm'],
+    [{ avg_wpm: -1 }, 'implausible_avg_wpm'],
+    [{ peak_wpm: 251 }, 'implausible_peak_wpm'],
+    [{ avg_wpm: 90, peak_wpm: 80 }, 'implausible_avg_wpm'],
+    [{ accuracy: 1.01 }, 'implausible_accuracy'],
+    [{ active_min: 7 * 24 * 60 + 1 }, 'implausible_active_min'],
+    [{ active_min: 7 * 960 + 1 }, 'implausible_active_min'], // more than 16 h a day
+  ]) {
+    const res = await call(env, 'POST', '/v1/stats', { body: stats({ week: w, ...patch }) });
+    assert.equal(res.status, 422, JSON.stringify(patch));
+    assert.deepEqual(res.json, { error }, JSON.stringify(patch));
+  }
+  assert.equal(env.DB.rows('SELECT COUNT(*) AS n FROM weekly_stats')[0].n, 0);
+});
+
+test('POST /v1/stats: active minutes cannot exceed the time elapsed in the week', async () => {
+  const env = makeEnv();
+  // Monday 2026-11-02 (ISO week 2026-W45), 11:00 UTC. From the earliest time zone (UTC+14) the
+  // week began Sunday 10:00 UTC, so 25 h have gone by and two days have started (cap 1 500 min + 15 skew).
+  const week = '2026-W45';
+  const monday10 = Date.UTC(2026, 10, 2, 11, 0);
+  const real = Date.now;
+  Date.now = () => monday10;
+  try {
+    const elapsed = 25 * 60 + 15; // minutes since Sunday 10:00 UTC, plus the 15 min skew margin
+    const post = (extra) => call(env, 'POST', '/v1/stats', { body: stats({ week, ...extra }) });
+    const id = uuid();
+    assert.equal((await post({ install_id: id, active_min: elapsed })).status, 204);
+    const res = await post({ install_id: uuid(), active_min: elapsed + 1 });
+    assert.equal(res.status, 422);
+    assert.deepEqual(res.json, { error: 'implausible_active_min' });
+  } finally {
+    Date.now = real;
+  }
+});
+
+test('POST /v1/stats: a lower active_min total is accepted but the stored higher one is kept; other fields update', async () => {
+  const env = makeEnv();
+  const s = stats({ active_min: 300, avg_wpm: 50, peak_wpm: 90 });
+  assert.equal((await call(env, 'POST', '/v1/stats', { body: s })).status, 204);
+  assert.equal((await call(env, 'POST', '/v1/stats', { body: { ...s, active_min: 299 } })).status, 204);
+  assert.equal(env.DB.rows('SELECT active_min FROM weekly_stats WHERE install_id = ? AND week = ?', s.install_id, s.week)[0].active_min, 300);
+  assert.equal((await call(env, 'POST', '/v1/stats', { body: { ...s, active_min: 300, avg_wpm: 45, accuracy: 0.9 } })).status, 204);
+  assert.equal((await call(env, 'POST', '/v1/stats', { body: { ...s, active_min: 340 } })).status, 204);
+  // Another week or another install starts fresh.
+  assert.equal((await call(env, 'POST', '/v1/stats', { body: { ...s, week: lastWeek(), active_min: 10 } })).status, 204);
+  assert.equal((await call(env, 'POST', '/v1/stats', { body: stats({ active_min: 10 }) })).status, 204);
+  assert.equal(env.DB.rows('SELECT active_min FROM weekly_stats WHERE install_id = ? AND week = ?', s.install_id, s.week)[0].active_min, 340);
 });
 
 test('GET /v1/stats/percentile needs a sample of 30 and answers from the hourly histogram', async () => {
@@ -96,7 +145,7 @@ test('GET /v1/stats/percentile validates its query', async () => {
     `lang=es&avg_wpm=30`,
     `lang=es&week=${w}&avg_wpm=abc`,
     `lang=es&week=${w}&avg_wpm=-3`,
-    `lang=es&week=${w}&avg_wpm=251`,
+    `lang=es&week=${w}&avg_wpm=251`, // above the lenient lookup cap (the submit cap is lower)
     `lang=es&week=${w}`,
   ]) {
     assert.equal((await call(env, 'GET', `/v1/stats/percentile?${qs}`)).status, 400, qs);

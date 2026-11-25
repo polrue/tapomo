@@ -7,16 +7,36 @@
 //  - IPs are only used, salted and hashed per time window, to rate-limit; they are never stored raw;
 //  - everything is deletable on request and expires on its own (see `scheduled`).
 
-import { isoWeek, isValidWeek, shiftWeek, writableWeeks } from './week.js';
+import { isoWeek, isValidWeek, shiftWeek, weekMonday, writableWeeks } from './week.js';
 
 // ---------------------------------------------------------------- limits
 
 export const LIMITS = {
   maxBodyBytes: 2048,
-  maxAvgWpm: 250,
-  maxPeakWpm: 300,
+  // Typing speed. 200 wpm sustained over a whole week is beyond any human average (the fastest
+  // competitive typists peak around 220–250 wpm for short bursts); the schema CHECKs stay at the
+  // older 250/300 so existing databases need no migration.
+  maxAvgWpm: 200,
+  maxPeakWpm: 250,
+  // Only for GET /stats/percentile, which merely looks a number up: stays lenient so a 1.1.x client
+  // whose own average is above the new submit cap still gets an answer.
+  maxPercentileQueryWpm: 250,
   maxActiveMin: 7 * 24 * 60,
-  maxXp: 7 * 800,
+  // Active minutes are the sum of typing bursts, so they cannot exceed the wall-clock time elapsed
+  // in the week (+ clock-skew margin), nor a human day: 16 h × days started so far.
+  maxActiveMinPerDay: 16 * 60,
+  activeMinSkewMin: 15,
+  // XP (docs/xp.md). Recurring daily sources, each with a daily cap:
+  //   typing 150 + daily goal 30 + streak 20 + personal records 2×10 + challenges 3×15
+  //   + all-3 bonus 15 + shortcuts phase A 10 = 290.
+  // Lessons (+10/+20 each, no daily cap) and shortcut levels (≤ 55 per shortcut) are rounded in with
+  // 110 more → 400 per day started. One-off sources (achievements ≈ 1 200 XP for all 22 of them,
+  // an old account unlocking many at once) are covered by a 1 500 per-week allowance.
+  // Whole week: 1 500 + 7 × 400 = 4 300 (the old flat cap was 5 600). Not tied to active minutes:
+  // most XP sources (goal, streak, challenges, achievements) are not proportional to typing time.
+  maxXpPerDay: 400,
+  maxXpOneOffs: 1500,
+  maxXp: 1500 + 7 * 400,
   maxNickname: 24,
   maxLeagueName: 40,
   maxMembers: 50,
@@ -54,6 +74,8 @@ class HttpError extends Error {
 }
 
 const bad = (code) => new HttpError(400, code);
+// Well-formed but not believable (out of range, inconsistent, or going backwards): 422.
+const implausible = (code) => new HttpError(422, code);
 
 function corsHeaders(origin) {
   if (!origin || !ALLOWED_ORIGINS.has(origin)) return {};
@@ -142,8 +164,31 @@ async function readJson(request, allowedKeys) {
 function num(value, field, min, max, { integer = false } = {}) {
   if (typeof value !== 'number' || !Number.isFinite(value)) throw bad(`invalid_${field}`);
   if (integer && !Number.isInteger(value)) throw bad(`invalid_${field}`);
-  if (value < min || value > max) throw bad(`implausible_${field}`);
+  if (value < min || value > max) throw implausible(`implausible_${field}`);
   return value;
+}
+
+const DAY_MS = 86_400_000;
+// Clients compute the week in their own time zone (UTC-12 … UTC+14): their Monday can start up to
+// 14 h before the UTC Monday.
+const TZ_SLACK_MS = 14 * 3_600_000;
+
+/** Whole days of `weekStr` that have started by `nowMs` (1…7), as seen from the earliest time zone. */
+function daysStarted(weekStr, nowMs) {
+  const start = weekMonday(weekStr).getTime() - TZ_SLACK_MS;
+  return Math.min(7, Math.max(1, Math.ceil((nowMs - start) / DAY_MS)));
+}
+
+/** Largest active-minutes total that is believable for `weekStr` at `nowMs`. */
+function maxActiveMinutesFor(weekStr, nowMs) {
+  const start = weekMonday(weekStr).getTime() - TZ_SLACK_MS;
+  const elapsedMin = Math.floor((nowMs - start) / 60_000) + LIMITS.activeMinSkewMin;
+  return Math.min(LIMITS.maxActiveMin, elapsedMin, LIMITS.maxActiveMinPerDay * daysStarted(weekStr, nowMs));
+}
+
+/** Largest weekly XP total that is believable for `weekStr` at `nowMs` (see LIMITS). */
+function maxXpFor(weekStr, nowMs) {
+  return Math.min(LIMITS.maxXp, LIMITS.maxXpOneOffs + LIMITS.maxXpPerDay * daysStarted(weekStr, nowMs));
 }
 
 /** Trim, NFC-normalise, collapse spaces; rejects control/format/unassigned chars. */
@@ -236,18 +281,21 @@ async function postStats(env, request, nowMs) {
   if (!LANGS.has(b.lang)) throw bad('invalid_lang');
   const avg = num(b.avg_wpm, 'avg_wpm', 0, LIMITS.maxAvgWpm);
   const peak = num(b.peak_wpm, 'peak_wpm', 0, LIMITS.maxPeakWpm);
-  if (avg > peak) throw bad('implausible_avg_wpm');
+  if (avg > peak) throw implausible('implausible_avg_wpm');
   const accuracy = num(b.accuracy, 'accuracy', 0, 1);
   const minutes = num(b.active_min, 'active_min', 0, LIMITS.maxActiveMin, { integer: true });
-
+  if (minutes > maxActiveMinutesFor(w, nowMs)) throw implausible('implausible_active_min');
+  // The app re-sends the week's running total. A lower total (e.g. after restoring a backup) is accepted
+  // but the stored higher value is kept: see MAX() below.
+  const installId = b.install_id.toLowerCase();
   await env.DB.prepare(
     `INSERT INTO weekly_stats (install_id, week, lang, avg_wpm, peak_wpm, accuracy, active_min)
      VALUES (?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (install_id, week) DO UPDATE SET
        lang = excluded.lang, avg_wpm = excluded.avg_wpm, peak_wpm = excluded.peak_wpm,
-       accuracy = excluded.accuracy, active_min = excluded.active_min`,
+       accuracy = excluded.accuracy, active_min = MAX(active_min, excluded.active_min)`,
   )
-    .bind(b.install_id.toLowerCase(), w, b.lang, avg, peak, accuracy, minutes)
+    .bind(installId, w, b.lang, avg, peak, accuracy, minutes)
     .run();
   return null;
 }
@@ -259,7 +307,8 @@ async function getPercentile(env, url) {
   const w = week(p.get('week'));
   const rawAvg = p.get('avg_wpm');
   if (rawAvg === null || !/^\d{1,3}(\.\d{1,3})?$/.test(rawAvg)) throw bad('invalid_avg_wpm');
-  const avg = num(Number(rawAvg), 'avg_wpm', 0, LIMITS.maxAvgWpm);
+  if (Number(rawAvg) > LIMITS.maxPercentileQueryWpm) throw bad('implausible_avg_wpm');
+  const avg = Number(rawAvg);
 
   // Reads the hourly histogram (≤ 251 rows), never the raw table: keeps D1 reads tiny.
   const row = await env.DB.prepare(
@@ -284,7 +333,7 @@ async function deleteStats(env, installId) {
 
 // ---------------------------------------------------------------- handlers: leagues
 
-async function insertMember(env, code, nickname, nowMs) {
+async function insertMember(env, code, nickname, nowMs, { owner = false } = {}) {
   const id = crypto.randomUUID();
   const secret = randomSecret();
   const key = nicknameKey(nickname);
@@ -298,7 +347,11 @@ async function insertMember(env, code, nickname, nowMs) {
   )
     .bind(id, code, nickname, key, await sha256Hex(secret), isoWeek(new Date(nowMs)), code, code, LIMITS.maxMembers, code, key)
     .run();
-  if (res.meta.changes === 1) return { member_id: id, member_secret: secret };
+  if (res.meta.changes === 1) {
+    // The creator of a league is its owner (leagues created before 1.2.0 have no owner).
+    if (owner) await env.DB.prepare('UPDATE leagues SET owner_member_id = ? WHERE code = ?').bind(id, code).run();
+    return { member_id: id, member_secret: secret };
+  }
 
   if (!(await leagueExists(env, code))) throw new HttpError(404, 'not_found');
   const taken = await env.DB.prepare('SELECT 1 AS ok FROM members WHERE league_code = ? AND nickname_key = ?')
@@ -323,7 +376,7 @@ async function createLeague(env, request, nowMs) {
     if (res.meta.changes === 1) code = candidate;
   }
   if (!code) throw new HttpError(503, 'try_again');
-  const member = await insertMember(env, code, nickname, nowMs);
+  const member = await insertMember(env, code, nickname, nowMs, { owner: true });
   return [201, { code, ...member }];
 }
 
@@ -339,9 +392,11 @@ async function postScore(env, request, code, nowMs) {
   const memberId = await authMember(env, code, b.member_id, b.member_secret);
   const w = week(b.week, nowMs, { writable: true });
   const xp = num(b.xp, 'xp', 0, LIMITS.maxXp, { integer: true });
+  if (xp > maxXpFor(w, nowMs)) throw implausible('implausible_xp');
+  // A lower total (e.g. after restoring a backup) is accepted but the stored higher XP is kept (MAX below).
   await env.DB.prepare(
     `INSERT INTO league_scores (member_id, week, xp) VALUES (?, ?, ?)
-     ON CONFLICT (member_id, week) DO UPDATE SET xp = excluded.xp`,
+     ON CONFLICT (member_id, week) DO UPDATE SET xp = MAX(xp, excluded.xp)`,
   )
     .bind(memberId, w, xp)
     .run();
@@ -379,7 +434,31 @@ async function leaveLeague(env, request, code) {
   await env.DB.batch([
     env.DB.prepare('DELETE FROM league_scores WHERE member_id = ?').bind(id),
     env.DB.prepare('DELETE FROM members WHERE id = ?').bind(id),
+    env.DB.prepare('UPDATE leagues SET owner_member_id = NULL WHERE code = ? AND owner_member_id = ?').bind(code, id),
     env.DB.prepare('DELETE FROM leagues WHERE code = ? AND NOT EXISTS (SELECT 1 FROM members WHERE league_code = ?)').bind(code, code),
+  ]);
+  return null;
+}
+
+/**
+ * The league owner removes another member. Authorised like every member action (bearer), plus
+ * `leagues.owner_member_id` must be the caller. The removed member keeps no data here; their app
+ * sees 401 on its next call. There is no ban list: with the code they can join again.
+ */
+async function removeMember(env, request, code, targetId) {
+  if (!(await leagueExists(env, code))) throw new HttpError(404, 'not_found');
+  const { memberId, secret } = bearer(request);
+  const id = await authMember(env, code, memberId, secret);
+  const league = await env.DB.prepare('SELECT owner_member_id AS owner FROM leagues WHERE code = ?').bind(code).first();
+  if (!league || league.owner !== id) throw new HttpError(403, 'not_owner');
+  const target = String(targetId).toLowerCase();
+  if (target === id) throw bad('cannot_remove_self'); // leaving is DELETE …/members/me
+  if (!UUID_V4_RE.test(target)) throw new HttpError(404, 'not_found');
+  const found = await env.DB.prepare('SELECT 1 AS ok FROM members WHERE id = ? AND league_code = ?').bind(target, code).first();
+  if (!found) throw new HttpError(404, 'not_found');
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM league_scores WHERE member_id = ?').bind(target),
+    env.DB.prepare('DELETE FROM members WHERE id = ? AND league_code = ?').bind(target, code),
   ]);
   return null;
 }
@@ -417,6 +496,7 @@ async function route(request, env, url, nowMs) {
       }
       if (n === 4 && b === 'score' && method === 'POST') return [204, await postScore(env, request, leagueCode(a), nowMs)];
       if (n === 5 && b === 'members' && c === 'me' && method === 'DELETE') return [204, await leaveLeague(env, request, leagueCode(a))];
+      if (n === 5 && b === 'members' && c !== 'me' && method === 'DELETE') return [204, await removeMember(env, request, leagueCode(a), c)];
     }
   }
 

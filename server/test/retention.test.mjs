@@ -17,17 +17,17 @@ test('cron deletes stats > 26 weeks, scores > 12 weeks, abandoned leagues and ol
   ins(env, 'INSERT INTO stats_histogram VALUES (?, ?, ?, ?)', shiftWeek(now, -30), 'es', 40, 99);
 
   // Active league: one old score, one recent.
-  ins(env, 'INSERT INTO leagues VALUES (?, ?, ?)', 'ACTIVE22', 'Active', shiftWeek(now, -30));
+  ins(env, 'INSERT INTO leagues (code, name, created_week) VALUES (?, ?, ?)', 'ACTIVE22', 'Active', shiftWeek(now, -30));
   ins(env, 'INSERT INTO members VALUES (?, ?, ?, ?, ?, ?)', 'm-active', 'ACTIVE22', 'Ana', 'ana', 'h', shiftWeek(now, -30));
   ins(env, 'INSERT INTO league_scores VALUES (?, ?, ?)', 'm-active', shiftWeek(now, -13), 10);
   ins(env, 'INSERT INTO league_scores VALUES (?, ?, ?)', 'm-active', shiftWeek(now, -12), 20);
   ins(env, 'INSERT INTO league_scores VALUES (?, ?, ?)', 'm-active', now, 30);
   // Abandoned league: created long ago, only scores older than 12 weeks.
-  ins(env, 'INSERT INTO leagues VALUES (?, ?, ?)', 'ABANDON2', 'Old', shiftWeek(now, -20));
+  ins(env, 'INSERT INTO leagues (code, name, created_week) VALUES (?, ?, ?)', 'ABANDON2', 'Old', shiftWeek(now, -20));
   ins(env, 'INSERT INTO members VALUES (?, ?, ?, ?, ?, ?)', 'm-old', 'ABANDON2', 'Bea', 'bea', 'h', shiftWeek(now, -20));
   ins(env, 'INSERT INTO league_scores VALUES (?, ?, ?)', 'm-old', shiftWeek(now, -15), 10);
   // Brand-new league without scores yet: kept.
-  ins(env, 'INSERT INTO leagues VALUES (?, ?, ?)', 'NEWBIE22', 'New', now);
+  ins(env, 'INSERT INTO leagues (code, name, created_week) VALUES (?, ?, ?)', 'NEWBIE22', 'New', now);
   ins(env, 'INSERT INTO members VALUES (?, ?, ?, ?, ?, ?)', 'm-new', 'NEWBIE22', 'Cat', 'cat', 'h', now);
   // Rate-limit windows.
   const win = Math.floor(Date.now() / 1000 / 600);

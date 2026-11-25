@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { auth, call, makeEnv, thisWeek, lastWeek } from './helpers.mjs';
+import { auth, call, makeEnv, thisWeek, lastWeek, uuid } from './helpers.mjs';
 import { CODE_ALPHABET } from '../src/index.js';
 import { shiftWeek } from '../src/week.js';
 
@@ -90,6 +90,7 @@ test('score: auth, plausibility, writable weeks, upsert', async () => {
   assert.equal((await score(env, code, pol, 300)).status, 204);
   assert.equal((await score(env, code, pol, 450)).status, 204);
   assert.equal((await score(env, code, pol, 120, lastWeek())).status, 204);
+  assert.equal((await score(env, code, pol, 449)).status, 204); // lower total: accepted, higher stored value kept
   assert.deepEqual(env.DB.rows('SELECT week, xp FROM league_scores ORDER BY week'), [
     { week: lastWeek(), xp: 120 },
     { week: thisWeek(), xp: 450 },
@@ -99,12 +100,13 @@ test('score: auth, plausibility, writable weeks, upsert', async () => {
   assert.equal((await score(env, code, { ...pol, member_secret: 'short' }, 10)).status, 401);
   assert.equal((await score(env, code, { member_id: other.member_id, member_secret: other.member_secret }, 10)).status, 401);
   assert.equal((await score(env, 'ZZZZZZZZ', pol, 10)).status, 404);
-  assert.deepEqual((await score(env, code, pol, 7 * 800 + 1)).json, { error: 'implausible_xp' });
+  assert.equal((await score(env, code, pol, 4301, lastWeek())).status, 422);
+  assert.deepEqual((await score(env, code, pol, 4301, lastWeek())).json, { error: 'implausible_xp' });
   assert.deepEqual((await score(env, code, pol, -1)).json, { error: 'implausible_xp' });
   assert.deepEqual((await score(env, code, pol, 10.5)).json, { error: 'invalid_xp' });
   assert.deepEqual((await score(env, code, pol, 10, shiftWeek(thisWeek(), -3))).json, { error: 'week_not_writable' });
   assert.deepEqual((await score(env, code, pol, 10, shiftWeek(thisWeek(), 2))).json, { error: 'week_not_writable' });
-  assert.equal((await score(env, code, pol, 5600)).status, 204);
+  assert.equal((await score(env, code, pol, 4300, lastWeek())).status, 204); // a complete week: 1 500 + 7 × 400
 });
 
 test('GET league: members only, sorted by xp, `up` when beating their own previous week', async () => {
@@ -172,4 +174,67 @@ test('DELETE /members/me removes the member and their scores; the last one out d
   assert.equal(env.DB.rows('SELECT COUNT(*) AS n FROM leagues')[0].n, 0);
   assert.equal(env.DB.rows('SELECT COUNT(*) AS n FROM league_scores')[0].n, 0);
   assert.equal((await view(env, code, pol)).status, 404);
+});
+
+test('score: weekly XP is bounded by the days of the week that have started', async () => {
+  const env = makeEnv();
+  const { code, ...pol } = (await create(env)).json;
+  const real = Date.now;
+  // Monday 2026-11-02 11:00 UTC: two days have started somewhere on Earth (UTC+14 began Monday 25 h ago).
+  Date.now = () => Date.UTC(2026, 10, 2, 11, 0);
+  try {
+    const w = '2026-W45';
+    assert.equal((await score(env, code, pol, 1500 + 2 * 400, w)).status, 204);
+    const res = await score(env, code, pol, 1500 + 2 * 400 + 1, w);
+    assert.equal(res.status, 422);
+    assert.deepEqual(res.json, { error: 'implausible_xp' });
+  } finally {
+    Date.now = real;
+  }
+});
+
+test('the creator owns the league; joiners do not; old leagues have no owner', async () => {
+  const env = makeEnv();
+  const { code, ...pol } = (await create(env)).json;
+  await join(env, code, 'Ana');
+  assert.equal(env.DB.rows('SELECT owner_member_id AS o FROM leagues WHERE code = ?', code)[0].o, pol.member_id);
+  env.DB.rows('UPDATE leagues SET owner_member_id = NULL WHERE code = ? RETURNING 1', code);
+  const ana = env.DB.rows("SELECT id FROM members WHERE nickname = 'Ana'")[0];
+  const res = await call(env, 'DELETE', `/v1/leagues/${code}/members/${ana.id}`, { headers: auth(pol) });
+  assert.equal(res.status, 403);
+  assert.deepEqual(res.json, { error: 'not_owner' });
+});
+
+test('DELETE /members/:id lets the owner remove another member (and only the owner)', async () => {
+  const env = makeEnv();
+  const { code, ...pol } = (await create(env)).json;
+  const ana = (await join(env, code, 'Ana')).json;
+  const bea = (await join(env, code, 'Bea')).json;
+  await score(env, code, ana, 200);
+  const rm = (who, target, headers) => call(env, 'DELETE', `/v1/leagues/${code}/members/${target}`, { headers: headers ?? auth(who) });
+
+  assert.equal((await rm(null, ana.member_id, {})).status, 401);
+  let res = await rm(bea, ana.member_id); // a plain member
+  assert.equal(res.status, 403);
+  assert.deepEqual(res.json, { error: 'not_owner' });
+  res = await rm(pol, pol.member_id); // the owner cannot remove themself here
+  assert.equal(res.status, 400);
+  assert.deepEqual(res.json, { error: 'cannot_remove_self' });
+  assert.equal((await rm(pol, uuid())).status, 404); // not a member
+  assert.equal((await rm(pol, 'not-a-uuid')).status, 404);
+  const other = (await create(env, 'Otra', 'Xavi')).json;
+  assert.equal((await rm(pol, other.member_id)).status, 404); // member of another league
+  assert.equal(env.DB.rows('SELECT COUNT(*) AS n FROM members')[0].n, 4);
+
+  assert.equal((await rm(pol, ana.member_id.toUpperCase())).status, 204);
+  assert.equal(env.DB.rows('SELECT COUNT(*) AS n FROM members WHERE id = ?', ana.member_id)[0].n, 0);
+  assert.equal(env.DB.rows('SELECT COUNT(*) AS n FROM league_scores WHERE member_id = ?', ana.member_id)[0].n, 0);
+  assert.equal((await view(env, code, ana)).status, 401, 'removed member loses access');
+  assert.deepEqual((await view(env, code, pol)).json.members.map((m) => m.nickname).sort(), ['Bea', 'Pol']);
+  assert.equal((await rm(pol, ana.member_id)).status, 404);
+  // No ban list: with the code the same nickname can join again.
+  assert.equal((await join(env, code, 'Ana')).status, 201);
+  // When the owner leaves, the league has no owner any more.
+  assert.equal((await call(env, 'DELETE', `/v1/leagues/${code}/members/me`, { headers: auth(pol) })).status, 204);
+  assert.equal(env.DB.rows('SELECT owner_member_id AS o FROM leagues WHERE code = ?', code)[0].o, null);
 });

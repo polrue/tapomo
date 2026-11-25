@@ -32,7 +32,8 @@ CREATE TABLE IF NOT EXISTS stats_histogram (
 CREATE TABLE IF NOT EXISTS leagues (
   code         TEXT PRIMARY KEY,
   name         TEXT NOT NULL,                                   -- ≤ 40 chars
-  created_week TEXT NOT NULL                                    -- ISO week, for expiring abandoned leagues
+  created_week TEXT NOT NULL,                                   -- ISO week, for expiring abandoned leagues
+  owner_member_id TEXT                                          -- creator (1.2.0+); NULL for older leagues or after the owner leaves
 ) WITHOUT ROWID;
 
 -- League members: a nickname and the SHA-256 of a random secret only the member's app knows.
