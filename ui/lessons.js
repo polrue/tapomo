@@ -72,7 +72,7 @@ const Lessons = (() => {
         const drillKeys = Array.isArray(l) ? swap(layout, l.join('')) : '';
         known += drillKeys;
         const kind = Array.isArray(l) ? 'drill' : l;
-        out.push({ id: (u.ids && u.ids[i]) || `${u.id}-${i + 1}`, unit: u.id, index: i, newKeys: drillKeys, known, kind, base: u.base });
+        out.push({ id: (u.ids && u.ids[i]) || `${u.id}-${i + 1}`, unit: u.id, index: i, newKeys: drillKeys, known, kind, base: u.base, path: true });
       });
     }
     return out;
@@ -253,6 +253,43 @@ const Lessons = (() => {
     }
   }
 
+  // Kinds whose text is drill groups (real words join them from Intermedio on), and kinds made of words.
+  const MIXABLE = ['drill', 'review'];
+  const WORDY = ['words', 'words-short', 'words-mid', 'words-long', 'common-1', 'common-2'];
+
+  /** Whether the unit `unitId` comes before the lesson's own unit (its keys were taught earlier). */
+  function taughtBefore(lesson, lay, unitId) {
+    const order = unitsFor(lay).map((u) => u.id);
+    const at = order.indexOf(unitId);
+    return at >= 0 && at < order.indexOf(lesson.unit);
+  }
+
+  /** Text of a path lesson in its tier (1.2.0). Inicial: the usual text. Intermedio: 1.5× as long and,
+   * where the known letters make enough real words, words mixed into the drill. Difícil: the same, plus
+   * capitals and punctuation once earlier units taught them. */
+  function tierText(lesson, lay, seed) {
+    const tier = lesson.tier || 0;
+    const base = textFor(lesson, lay, seed);
+    if (!tier || !lesson.path) return base;
+    const len = Math.round(base.length * 1.5);
+    const r = rng(seed + 7 * tier);
+    let tokens;
+    if (MIXABLE.includes(lesson.kind)) {
+      const pool = L.knownWords(LessonWords[langOf(lay).lang] || [], lesson.known);
+      const groups = drill(lesson.kind === 'review' ? { ...lesson, newKeys: lesson.known } : lesson, seed, len).split(' ');
+      tokens = (pool.length >= 8 ? L.mixTokens(groups, pool, len, r) : L.trimTo(groups.join(' '), len)).split(' ');
+    } else {
+      const longer = sized(len, (sd) => textFor(lesson, lay, sd), seed);
+      if (!WORDY.includes(lesson.kind)) return longer;
+      tokens = longer.split(' ');
+    }
+    if (tier === 2) {
+      const map = Keyboard.charMap(lay);
+      tokens = L.decorate(tokens, { caps: taughtBefore(lesson, lay, 'caps'), punct: taughtBefore(lesson, lay, 'punct'), canCap: (c) => map.has(c.toUpperCase()) }, r);
+    }
+    return tokens.join(' ');
+  }
+
   // ---------------------------------------------------------------- state
   let layout = null;
   let progress = { lessons: [], everyday_wpm: null, before_after: null };
@@ -291,10 +328,26 @@ const Lessons = (() => {
   const bestOf = (id) => (progress.lessons.find((l) => l[0] === id) || [id, 0, 0])[1];
   const bestWpmOf = (id) => (progress.lessons.find((l) => l[0] === id) || [])[3] || 0;
   const todayStars = (id) => ((progress.today || []).find((l) => l[0] === id) || [id, 0])[1];
+  /** Best stars per tier of a path lesson, `[Inicial, Intermedio, Difícil]`. */
+  const tiersOf = (id) => ((progress.tiers || []).find((x) => x[0] === id) || [id, [0, 0, 0]])[1];
+  /** Path lessons of this layout done before 1.2.0: the old rule still opens the next lesson. */
+  const pathOpenOf = (list) => L.pathOpen(list.map((l) => tiersOf(l.id)), list.map((l) => (progress.legacy || []).includes(l.id)));
+  /** A tier's target: the frozen one (the tier's first run stores it), else what it is now. The run
+   * sends the one shown at its start, and the app judges it against that one. */
+  const tierTargetOf = (lesson, tier) => {
+    const frozen = ((progress.targets || []).find((x) => x[0] === lesson.id && x[1] === tier) || [])[2];
+    return frozen > 0 ? frozen : L.tierTarget(lesson.base, L.GRADUAL.includes(lesson.id), progress.everyday_wpm, tier);
+  };
   const targetFor = (lesson) => {
+    if (lesson.path) return tierTargetOf(lesson, lesson.tier || 0);
     const cap = progress.everyday_wpm > 0 ? progress.everyday_wpm * 0.8 : lesson.base;
     return Math.max(5, Math.round(Math.min(lesson.base, cap)));
   };
+  // Showing the keyboard and hands in Difícil: off at first, remembered until the app closes.
+  let hardKbShown = false;
+  // Where the map was scrolled to when a start sheet opened, to come back to it.
+  let mapScroll = 0;
+  let sheet = null; // the start sheet: { lesson, tier }
 
   function lessonName(l) {
     if (l.kind === 'drill') return t(l.newKeys.length === 1 ? 'lessons.key' : 'lessons.keys', { keys: l.newKeys.split('').join(' ') });
@@ -315,6 +368,33 @@ const Lessons = (() => {
   // ------------------------------------------------------------------ map
   function starIcons(n) {
     return [1, 2, 3].map((i) => `<span class="ls-star${i <= n ? ' on' : ''}" aria-hidden="true">★</span>`).join('');
+  }
+
+  const tierName = (i) => t(`lessons.tier.${i}`);
+  const medalName = (i) => t(`lessons.medal.${i}`);
+
+  /** A medal (1.2.0): ribbon and disc with a star, in the tier's colour; -1 draws an empty dashed ring. */
+  function medalSvg(tier, size, cls = '') {
+    const body = tier < 0
+      ? '<circle class="ring-empty" cx="16" cy="18" r="10"/>'
+      : '<path class="d" d="M9 2h5l3 9h-5z"/><path class="c" d="M23 2h-5l-3 9h5z" opacity=".8"/><circle class="d" cx="16" cy="19" r="10.5"/>'
+        + '<circle class="c" cx="16" cy="19" r="8.6"/><path class="s" d="M16 13.2l1.7 3.5 3.8.5-2.8 2.6.7 3.8-3.4-1.9-3.4 1.9.7-3.8-2.8-2.6 3.8-.5z"/>';
+    return `<svg class="ls-medal t${tier} ${cls}" viewBox="0 0 32 32" width="${size}" height="${size}" aria-hidden="true" focusable="false">${body}</svg>`;
+  }
+
+  /** A path lesson on the map: three medal slots that fill up, and a thin bar with the stars of the
+   * highest tier reached. */
+  function tierProgress(s) {
+    const m = L.medalOf(s);
+    const slots = [0, 1, 2].map((i) => `<span class="ls-slot${s[i] > 0 ? ' got' : L.tierOpen(s, i) ? ' open' : ''}">${medalSvg(i, 22)}</span>`).join('');
+    const cur = m < 0 ? 0 : s[m];
+    const bar = [1, 2, 3].map((i) => `<i${i <= cur ? ' class="on"' : ''}></i>`).join('');
+    return `<span class="ls-prog"><span class="ls-slots">${slots}</span><span class="ls-bar3">${bar}</span></span>`;
+  }
+
+  function medalAria(s) {
+    const m = L.medalOf(s);
+    return m < 0 ? t('lessons.no_medal_aria') : t('lessons.medal_aria', { medal: medalName(m), n: s[m], tier: tierName(m) });
   }
 
   let hard = [];
@@ -513,11 +593,9 @@ const Lessons = (() => {
     box.replaceChildren();
     $('ls-layout').value = layout;
     const list = catalogue(layout);
-    // A lesson opens once the previous one has been done at least once (never by stars: never blocked by skill).
-    // Done anything later counts too, so lessons added before old progress never lock it.
-    const doneFrom = list.map((l) => bestOf(l.id) > 0);
-    for (let i = doneFrom.length - 2; i >= 0; i--) doneFrom[i] = doneFrom[i] || doneFrom[i + 1];
-    let open = true;
+    // 1.2.0: a lesson opens with bronze and two stars in the previous one (or the previous one done
+    // before 1.2.0); done ones (and all before them) stay open, so older progress never locks.
+    const opens = pathOpenOf(list);
     const unitSec = (u) => {
       const sec = document.createElement('section');
       sec.className = 'ls-unit';
@@ -530,20 +608,21 @@ const Lessons = (() => {
       const ol = document.createElement('ol');
       ol.className = 'ls-list';
       for (const l of list.filter((x) => x.unit === u.id)) {
-        const best = bestOf(l.id);
+        const s = tiersOf(l.id);
+        const open = opens[list.indexOf(l)];
         const li = document.createElement('li');
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'ls-lesson';
+        b.className = `ls-lesson ls-path-item${open && s[2] >= 3 ? ' gold' : ''}`;
         b.disabled = !open;
         const name = lessonName(l);
-        b.innerHTML = `<span class="ls-name"></span><span class="ls-stars">${starIcons(best)}</span>`;
+        b.innerHTML = `<span class="ls-name"></span>${open ? tierProgress(s) : '<span class="ls-lock" aria-hidden="true">🔒</span>'}`;
         b.querySelector('.ls-name').textContent = name;
-        b.setAttribute('aria-label', `${name}. ${t('lessons.stars_aria', { n: best })}`);
-        b.addEventListener('click', () => start(l));
+        b.setAttribute('aria-label', `${name}. ${open ? medalAria(s) : t('lessons.locked')}`);
+        if (!open) b.title = t('lessons.locked');
+        b.addEventListener('click', () => openSheet(l));
         li.append(b);
         ol.append(li);
-        open = doneFrom[list.indexOf(l)];
       }
       sec.append(h, keys, ol);
       return sec;
@@ -562,7 +641,17 @@ const Lessons = (() => {
       const grid = document.createElement('div');
       grid.className = 'ls-units';
       grid.append(...us.map(unitSec));
-      sec.append(h, p, grid);
+      sec.append(h, p);
+      // The first block explains the medals once: three tiers, what opens what.
+      if (n === 0) {
+        const lg = document.createElement('p');
+        lg.className = 'hint ls-medal-legend';
+        lg.innerHTML = `${[0, 1, 2].map((i) => `<span>${medalSvg(i, 16)}<span></span></span>`).join('')}<span class="ls-legend-text"></span>`;
+        lg.querySelectorAll(':scope > span > span').forEach((x, i) => { x.textContent = tierName(i); });
+        lg.querySelector('.ls-legend-text').textContent = t('lessons.medals.intro');
+        sec.append(lg);
+      }
+      sec.append(grid);
       box.append(sec);
     });
     renderTop();
@@ -573,9 +662,83 @@ const Lessons = (() => {
     if (ba) $('ls-real').textContent = t('lessons.real', { a: fmt(ba[0]), b: fmt(ba[1]) });
     stopTick();
     run = null;
+    sheet = null;
     $('ls-map').hidden = false;
+    $('ls-sheet').hidden = true;
     $('ls-run').hidden = true;
     $('ls-result').hidden = true;
+  }
+
+  // ---------------------------------------------------------- start sheet
+  /** Clicking a path lesson: its three tiers, the open ones to pick, and «Empezar». */
+  function openSheet(lesson) {
+    mapScroll = window.scrollY;
+    sheet = { lesson, tier: L.defaultTier(tiersOf(lesson.id)) };
+    $('ls-map').hidden = true;
+    $('ls-sheet').hidden = false;
+    renderSheet();
+    window.scrollTo(0, 0);
+    $('ls-tiers').querySelector('[aria-checked="true"]')?.focus();
+  }
+
+  function closeSheet() {
+    renderMap();
+    window.scrollTo(0, mapScroll);
+  }
+
+  /** «Objetivo: N ppm (70 % de tu ritmo)»; the share is left out when the lesson's ceiling (or an older
+   * frozen pace) set it, or while the everyday speed is unknown. */
+  function targetLine(lesson, tier) {
+    const wpm = tierTargetOf(lesson, tier);
+    const ev = progress.everyday_wpm;
+    const pct = [70, 85, 90][tier];
+    const share = ev > 0 && Math.abs(Math.round(ev * pct / 100) - wpm) <= 1;
+    return share ? t('lessons.sheet.target', { wpm: fmt(wpm), pct }) : t('lessons.sheet.target_plain', { wpm: fmt(wpm) });
+  }
+
+  function renderSheet() {
+    const { lesson, tier } = sheet;
+    const s = tiersOf(lesson.id);
+    $('ls-sheet-unit').textContent = t(`lessons.unit.${lesson.unit}`);
+    $('ls-sheet-title').textContent = lessonName(lesson);
+    const ev = progress.everyday_wpm;
+    $('ls-sheet-pace').textContent = ev > 0 ? t('lessons.sheet.pace', { wpm: fmt(ev) }) : t('lessons.sheet.pace_none');
+    const box = $('ls-tiers');
+    box.replaceChildren();
+    for (let i = 0; i < 3; i++) {
+      const open = L.tierOpen(s, i);
+      const on = open && i === tier;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `ls-tier${open ? '' : ' locked'}`;
+      b.dataset.tier = String(i);
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(on));
+      if (!open) b.setAttribute('aria-disabled', 'true');
+      b.tabIndex = on ? 0 : -1;
+      b.innerHTML = `${medalSvg(i, 34)}<b class="ls-tier-name"></b><span class="ls-tstars">${starIcons(s[i])}</span><span class="ls-obj"></span>`;
+      b.querySelector('.ls-tier-name').textContent = tierName(i);
+      b.querySelector('.ls-obj').textContent = targetLine(lesson, i);
+      const extra = !open ? t('lessons.sheet.need', { tier: tierName(i - 1) }) : i === 2 ? t('lessons.sheet.hard') : '';
+      if (extra) {
+        const x = document.createElement('span');
+        x.className = open ? 'ls-hard-note' : 'ls-need';
+        x.textContent = extra;
+        b.append(x);
+      }
+      const parts = [tierName(i), t('lessons.sheet.medal_of', { medal: medalName(i) }), targetLine(lesson, i), t('lessons.stars_aria', { n: s[i] })];
+      if (extra) parts.push(extra);
+      b.setAttribute('aria-label', parts.join('. '));
+      box.append(b);
+    }
+    $('ls-sheet-go').textContent = t('lessons.sheet.go', { tier: tierName(tier) });
+  }
+
+  function pickTier(i, focus) {
+    if (!sheet || !L.tierOpen(tiersOf(sheet.lesson.id), i)) return;
+    sheet.tier = i;
+    renderSheet();
+    if (focus) $('ls-tiers').querySelector(`[data-tier="${i}"]`)?.focus();
   }
 
   // --------------------------------------------------------------- runner
@@ -605,7 +768,7 @@ const Lessons = (() => {
   /** Starts (or restarts) an exercise. The same `seed` gives the same text: «Reiniciar» keeps it. */
   function start(lesson, seed = Date.now()) {
     stopTick();
-    const text = textFor(lesson, layout, seed);
+    const text = lesson.path ? tierText(lesson, layout, seed) : textFor(lesson, layout, seed);
     const timed = lesson.kind === 'sprint';
     run = {
       lesson, seed, text, pos: 0, reach: 0, errAt: new Set(), keys: new Map(), pairs: new Map(), started: 0, lastAt: 0,
@@ -613,9 +776,10 @@ const Lessons = (() => {
     };
     run.paceWpm = L.pacerWpm(progress.recent_wpm, run.target);
     $('ls-map').hidden = true;
+    $('ls-sheet').hidden = true;
     $('ls-result').hidden = true;
     $('ls-run').hidden = false;
-    $('ls-run-title').textContent = lessonName(lesson);
+    $('ls-run-title').textContent = lesson.path ? `${lessonName(lesson)} · ${tierName(lesson.tier || 0)}` : lessonName(lesson);
     setSource($('ls-run-source'), lesson.source);
     $('ls-timer-box').hidden = !timed;
     $('ls-timer').textContent = String(SPRINT_MS / 1000);
@@ -667,9 +831,16 @@ const Lessons = (() => {
     const hint = $('ls-mode-hint');
     hint.hidden = modes.hidden || run.mode === 'normal';
     hint.textContent = run.mode === 'pace' ? t('lessons.mode.pace_hint', { wpm: fmt(run.paceWpm) }) : run.mode === 'precision' ? t('lessons.mode.precision_tip') : '';
+    // Difícil hides the keyboard and the hands until «Mostrar teclado».
+    const hard = run.lesson.path && run.lesson.tier === 2;
+    const kbOff = hard && !hardKbShown;
+    $('ls-kb').hidden = kbOff;
+    const toggle = $('ls-kb-toggle');
+    toggle.hidden = !hard;
+    toggle.textContent = t(kbOff ? 'lessons.kb.show' : 'lessons.kb.hide');
     const hands = $('ls-hands');
     const canHands = typeof Keyboard.setHands === 'function' && typeof Keyboard.handsOn === 'function';
-    hands.hidden = !canHands;
+    hands.hidden = !canHands || kbOff;
     if (canHands) hands.setAttribute('aria-pressed', String(Keyboard.handsOn()));
   }
 
@@ -814,10 +985,12 @@ const Lessons = (() => {
       saved = await invoke('save_lesson', {
         run: {
           lesson_id: done.lesson.id, layout, duration_ms: Math.round(ms), wpm, accuracy, target_wpm: done.target, keys: [...done.keys.values()], bigrams: [...done.pairs.values()],
-          chars, best_run: done.bestClean || 0,
+          chars, best_run: done.bestClean || 0, tier: done.lesson.path ? done.lesson.tier || 0 : 0,
         },
       });
     } catch (e) { showError(e); }
+    // The app judges path lessons against the tier's frozen target: tips name that one.
+    if (saved.target_wpm > 0) done.target = saved.target_wpm;
     progress = await invoke('get_lessons_progress', { layout }).catch(() => progress);
     if (run !== done) return; // restarted or closed meanwhile
     showResult(done, saved, wpm, accuracy, { record: done.timed && wpm > bestBefore, bestBefore });
@@ -833,9 +1006,12 @@ const Lessons = (() => {
       return x && L.pathUnlocked(lib.texts, bestOf)[i + 1] ? libLesson(x, i + 1, false) : null;
     }
     if (['sprint', 'fingers', 'practice'].includes(lesson.unit) || lesson.daily) return null;
+    // The next path lesson, once it is open, in the tier its start sheet would pick.
     const list = catalogue(layout);
     const i = list.findIndex((l) => l.id === lesson.id);
-    return i < 0 ? null : list[i + 1];
+    const next = i < 0 ? null : list[i + 1];
+    if (!next || !pathOpenOf(list)[i + 1]) return null;
+    return { ...next, tier: L.defaultTier(tiersOf(next.id)) };
   }
 
   /** Accuracy for three stars (tapomo-core THREE_STARS); two stars only need 95 %. */
@@ -856,6 +1032,19 @@ const Lessons = (() => {
     const timed = done.timed;
     $('ls-res-stars').innerHTML = timed ? '' : starIcons(saved.stars);
     $('ls-res-stars').hidden = timed;
+    // A tier's medal the first time: the medal pops in, with the XP it gave.
+    const tier = saved.tier ?? lesson.tier ?? 0;
+    const medal = !timed && lesson.path && saved.new_medal;
+    const cel = $('ls-res-medal');
+    cel.hidden = !medal;
+    cel.replaceChildren();
+    if (medal) {
+      cel.innerHTML = medalSvg(tier, 76, 'pop');
+      const xp = document.createElement('span');
+      xp.className = 'ls-res-xp';
+      xp.textContent = t('lessons.result.first_xp', { xp: fmt(saved.xp) });
+      cel.append(xp);
+    }
     if (timed) {
       $('ls-res-title').textContent = t(sprint.record ? 'lessons.sprint.record' : 'lessons.sprint.done');
       $('ls-res-line').textContent = t('lessons.sprint.line', { wpm: fmt(wpm), acc: fmt(accuracy * 100), xp: fmt(saved.xp) });
@@ -863,21 +1052,26 @@ const Lessons = (() => {
         ? (sprint.bestBefore > 0 ? t('lessons.sprint.beaten', { wpm: fmt(sprint.bestBefore) }) : t('lessons.sprint.first'))
         : t('lessons.sprint.best', { wpm: fmt(sprint.bestBefore) });
     } else {
-      $('ls-res-title').textContent = t(`lessons.result.${saved.stars}`);
-      $('ls-res-line').textContent = t('lessons.result.line', { wpm: fmt(wpm), acc: fmt(accuracy * 100), xp: fmt(saved.xp) });
+      $('ls-res-title').textContent = medal ? t('lessons.result.medal', { medal: medalName(tier) }) : t(`lessons.result.${saved.stars}`);
+      $('ls-res-line').textContent = lesson.path
+        ? t('lessons.result.tier_line', { wpm: fmt(wpm), acc: fmt(accuracy * 100), target: fmt(done.target), tier: tierName(tier) }) + (medal ? '' : ` · ${t('lessons.result.xp', { xp: fmt(saved.xp) })}`)
+        : t('lessons.result.line', { wpm: fmt(wpm), acc: fmt(accuracy * 100), xp: fmt(saved.xp) });
       $('ls-res-tip').textContent = saved.stars < 3 ? t(tipFor(saved.stars, wpm, accuracy, done.target), { target: fmt(done.target), acc: fmt(THREE_STARS_ACC * 100) }) : (saved.stars > saved.best_before ? t('lessons.tip.new_best') : '');
     }
     const next = nextOf(lesson);
     $('ls-next').hidden = !next;
     $('ls-next').onclick = () => next && start(next);
-    // «Repetir» after a sprint is a new run of sentences; any other exercise gets a fresh text as before.
-    $('ls-again').onclick = () => start(lesson);
+    // «Mismo texto» types the same text again (same seed); «Otro texto» gets a fresh one.
+    const again = lesson.path ? { ...lesson, tier } : lesson;
+    $('ls-same').onclick = () => start(again, done.seed);
+    $('ls-again').onclick = () => start(again);
     $('ls-back').onclick = () => renderMap();
-    const big = timed ? sprint.record : saved.stars === 3;
+    const big = timed ? sprint.record : saved.stars === 3 || medal;
     Mascot.jump($('mascot'), { big });
-    if (big) setTimeout(() => Support.happyMoment(progress.lessons.length >= 5 ? 7 : 0), 1200);
+    // The support card keeps its 0.x moments (a record, three stars), not every new medal.
+    if (timed ? sprint.record : saved.stars === 3) setTimeout(() => Support.happyMoment(progress.lessons.length >= 5 ? 7 : 0), 1200);
     Mascot.setFace($('mascot'), { eyes: big ? 'sparkle' : 'round', mouth: 'big' });
-    $('ls-again').focus();
+    (next ? $('ls-next') : $('ls-again')).focus();
   }
 
   // ------------------------------------------------------------- the view
@@ -924,6 +1118,34 @@ const Lessons = (() => {
       onChar(e.key);
     });
     $('ls-restart').addEventListener('click', restart);
+    $('ls-kb-toggle').addEventListener('click', () => {
+      if (!run) return;
+      hardKbShown = !hardKbShown;
+      renderTools();
+      paint();
+      fitWindow();
+      input.focus();
+    });
+    // Start sheet: the tiers are a radio group (arrows move over the open ones), Esc goes back.
+    $('ls-sheet-exit').addEventListener('click', closeSheet);
+    $('ls-sheet-go').addEventListener('click', () => sheet && start({ ...sheet.lesson, tier: sheet.tier }));
+    const tiers = $('ls-tiers');
+    tiers.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-tier]');
+      if (b) pickTier(Number(b.dataset.tier), true);
+    });
+    tiers.addEventListener('keydown', (e) => {
+      if (!sheet) return;
+      const open = [0, 1, 2].filter((i) => L.tierOpen(tiersOf(sheet.lesson.id), i));
+      const at = open.indexOf(sheet.tier);
+      const to = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: open.length - 1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      pickTier(open[(to + open.length) % open.length], true);
+    });
+    $('ls-sheet').addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); closeSheet(); }
+    });
     $('ls-exit').addEventListener('click', () => renderMap());
     const modes = $('ls-modes');
     modes.addEventListener('click', (e) => {
@@ -946,5 +1168,5 @@ const Lessons = (() => {
     });
   }
 
-  return { bind, open, close, refresh, practiceNow, layout: () => layout || defaultLayout(), catalogue, textFor, UNITS };
+  return { bind, open, close, refresh, practiceNow, layout: () => layout || defaultLayout(), catalogue, textFor, tierText, UNITS };
 })();

@@ -48,6 +48,7 @@ fn facts(conn: &Connection) -> rusqlite::Result<Facts> {
         rows.collect()
     };
     let exists = |sql: String| -> rusqlite::Result<bool> { conn.query_row(&format!("SELECT EXISTS({sql})"), [], |r| r.get(0)) };
+    let medals = crate::lessons::medal_facts(conn)?;
     Ok(Facts {
         bursts: conn.query_row("SELECT COUNT(*) FROM bursts", [], |r| r.get::<_, i64>(0))?.max(0) as u64,
         best_clean_run: db::best_streak(conn)?,
@@ -68,6 +69,11 @@ fn facts(conn: &Connection) -> rusqlite::Result<Facts> {
             .max(0) as u64,
         mastered_shortcuts: crate::catalog::mastered_count(conn)?,
         supporter: crate::supporter::is_supporter(conn)?,
+        lesson_medals: medals.medals,
+        gold_home: medals.gold_home,
+        gold_top: medals.gold_top,
+        gold_bottom: medals.gold_bottom,
+        gold_all: medals.gold_all,
     })
 }
 

@@ -152,6 +152,106 @@ test('lessons.js loads without a library and keeps the old catalogue ids', () =>
   assert.equal(new Set(ids).size, ids.length);
 });
 
+// ---------------------------------------------------------------- tiers (1.2.0)
+test('tiers: open with three stars, medal, default pick', () => {
+  assert.ok(L.tierOpen([0, 0, 0], 0));
+  assert.ok(!L.tierOpen([2, 0, 0], 1));
+  assert.ok(L.tierOpen([3, 0, 0], 1));
+  assert.ok(!L.tierOpen([3, 2, 0], 2));
+  assert.ok(L.tierOpen([3, 3, 0], 2));
+  assert.ok(!L.tierOpen([3, 3, 3], 3));
+  assert.deepEqual([[0, 0, 0], [2, 0, 0], [3, 1, 0], [3, 3, 1]].map(L.medalOf), [-1, 0, 1, 2]);
+  // Highest open tier without three stars; Difícil once everything has them.
+  assert.deepEqual([[0, 0, 0], [2, 0, 0], [3, 0, 0], [3, 2, 0], [3, 3, 1], [3, 3, 3]].map(L.defaultTier), [0, 0, 1, 1, 2, 2]);
+});
+
+test('path: the next lesson opens with bronze and 2 stars; done lessons never lock', () => {
+  const z = [0, 0, 0];
+  assert.deepEqual(L.pathOpen([z, z, z]), [true, false, false]);
+  assert.deepEqual(L.pathOpen([[1, 0, 0], z, z]), [true, false, false], 'one star is not enough');
+  assert.deepEqual(L.pathOpen([[2, 0, 0], z, z]), [true, true, false]);
+  assert.deepEqual(L.pathOpen([[1, 0, 0], [1, 0, 0], [2, 0, 0], z, z]), [true, true, true, true, false], 'old progress: done once, later lessons done');
+  assert.deepEqual(L.pathOpen([[2, 0, 0], [1, 0, 0], z]), [true, true, false], 'new rule: 1 star waits');
+  assert.deepEqual(L.pathOpen([[2, 0, 0], [1, 0, 0], z], [false, true, false]), [true, true, true], 'done before 1.2.0: the old rule opens the next');
+  assert.deepEqual(L.pathOpen(Array(6).fill([1, 0, 0]).concat([z]), Array(6).fill(true)), Array(7).fill(true), '1 star in 1..6 before 1.2.0: 7 open');
+  assert.deepEqual(L.pathOpen([]), []);
+});
+
+test('tier targets: 70/85/90 % of the everyday pace under the lesson ceilings (same as tapomo-core)', () => {
+  assert.deepEqual([0, 1, 2].map((t) => L.tierTarget(15, false, 20, t)), [14, 17, 18]);
+  assert.deepEqual([0, 1, 2].map((t) => L.tierTarget(15, false, 60, t)), [15, 20, 24], 'ceilings: base, ×1.3, ×1.6');
+  assert.deepEqual([0, 2].map((t) => L.tierTarget(12, true, 60, t)), [10, 15], 'gradual lessons: 0.8 × the ceilings');
+  assert.equal(L.tierTarget(20, false, null, 0), 14, 'unknown pace: the unit base stands in');
+  assert.equal(L.tierTarget(20, false, 0, 1), 17);
+  assert.equal(L.tierTarget(12, false, 3, 2), 5, 'never below 5');
+});
+
+test('tier text helpers: known words, mixing, Difícil decoration', () => {
+  assert.deepEqual(L.knownWords(['sala', 'casa', 'ala', 'sala', 'a'], 'asdfjklñ'), ['sala', 'ala']);
+  let n = 0;
+  const r = () => ((n = (n * 9301 + 49297) % 233280) / 233280);
+  const mixed = L.mixTokens(['fj', 'jf', 'ffj'], ['sala', 'ala'], 60, r);
+  assert.ok(mixed.length <= 60 && mixed.length > 50, mixed);
+  assert.ok(mixed.includes('fj') && /\bs?ala\b/.test(mixed), mixed);
+  assert.equal(L.mixTokens(['fj', 'jf'], [], 8, r), 'fj jf', 'no words: the drill alone');
+  const words = Array.from({ length: 40 }, (_, i) => ['sal', 'ala', 'casa', 'mesa'][i % 4]);
+  assert.deepEqual(L.decorate(words, { caps: false, punct: false }, r), words);
+  const both = L.decorate(words, { caps: true, punct: true }, r).join(' ');
+  assert.match(both, /^[A-Z]/, 'a capital to start');
+  assert.match(both, /\.$/, 'a full stop to end');
+  assert.match(both, /[.,] /);
+  assert.match(both, /\. [A-Z]/, 'a capital after each full stop');
+  const capsOnly = L.decorate(words, { caps: true, punct: false }, r).join(' ');
+  assert.ok(!/[.,]/.test(capsOnly) && /[A-Z]/.test(capsOnly));
+  assert.ok(!/[A-Z]/.test(L.decorate(words, { caps: true, punct: true, canCap: () => false }, r).join(' ')));
+});
+
+test('the path catalogue matches tapomo-core (ids, units, bases, layouts)', () => {
+  const rs = fs.readFileSync(path.join(UI, '..', 'crates', 'tapomo-core', 'src', 'lessons.rs'), 'utf8');
+  const units = [...rs.matchAll(/PathUnit \{ id: "(\w+)", base: ([\d.]+), lessons: &\[([^\]]*)\], only: (None|Some\(&\[([^\]]*)\]\)) \}/g)].map((m) => ({
+    id: m[1], base: Number(m[2]), lessons: [...m[3].matchAll(/"([^"]+)"/g)].map((x) => x[1]), only: m[5] ? [...m[5].matchAll(/"(\w+)"/g)].map((x) => x[1]) : null,
+  }));
+  assert.equal(units.length, 9);
+  const ctx = lessonsPage(null);
+  const { catalogue } = vm.runInContext('Lessons', ctx);
+  for (const layout of ['es', 'us', 'fr', 'de']) {
+    const want = units.filter((u) => !u.only || u.only.includes(layout)).flatMap((u) => u.lessons.map((id) => `${id}/${u.id}/${u.base}`));
+    assert.deepEqual([...catalogue(layout).map((l) => `${l.id}/${l.unit}/${l.base}`)], want, layout);
+  }
+  const gradual = /GRADUAL: &\[&str\] = &\[([^\]]*)\]/.exec(rs)[1].match(/[\w-]+/g);
+  assert.deepEqual([...L.GRADUAL], gradual);
+});
+
+test('lessons.js: tier texts are longer, mix real words, and decorate only what was taught', () => {
+  const ctx = lessonsPage(null);
+  const { catalogue, textFor, tierText } = vm.runInContext('Lessons', ctx);
+  const lessons = catalogue('es');
+  const byId = (id) => lessons.find((l) => l.id === id);
+  const typeable = ctx.Keyboard.charMap('es');
+  for (const id of ['home-1a', 'home-3', 'home-2w', 'top-2', 'bottom-4', 'caps-1', 'numbers-3', 'common-1', 'sentences-2']) {
+    const l = byId(id);
+    const t0 = textFor(l, 'es', 42);
+    assert.equal(tierText({ ...l, tier: 0 }, 'es', 42), t0, `${id}: Inicial is today's text`);
+    for (const tier of [1, 2]) {
+      const t = tierText({ ...l, tier }, 'es', 42);
+      assert.ok(t.length >= t0.length * 1.35, `${id} tier ${tier}: ${t.length} vs ${t0.length}`);
+      assert.equal(tierText({ ...l, tier }, 'es', 42), t, 'same seed, same text');
+      for (const c of t) assert.ok(c === ' ' || typeable.has(c), `${id} tier ${tier}: «${c}» cannot be typed`);
+    }
+  }
+  // Home row, eight letters known: Intermedio mixes in real words of those letters.
+  const home3 = tierText({ ...byId('home-3'), tier: 1 }, 'es', 7).split(' ');
+  const pool = new Set(L.knownWords(vm.runInContext('LessonWords', ctx).es, byId('home-3').known));
+  assert.ok(home3.filter((w) => pool.has(w)).length >= 3, home3.join(' '));
+  // Capitals and punctuation come only after their units: none in the home row, both in «common».
+  assert.ok(!/[A-ZÑ.,]/.test(tierText({ ...byId('home-4'), tier: 2 }, 'es', 3)));
+  const common = tierText({ ...byId('common-1'), tier: 2 }, 'es', 3);
+  assert.match(common, /^[A-ZÑ]/);
+  assert.match(common, /[.,]/);
+  // Library texts and other exercises have no tiers.
+  assert.equal(tierText({ kind: 'library', text: 'Hola mundo.', tier: 2 }, 'es', 1), 'Hola mundo.');
+});
+
 // ---------------------------------------------------------------- the real library files (when present)
 for (const [lang, layout] of [['es', 'es'], ['en', 'us'], ['fr', 'fr'], ['de', 'de']]) {
   const file = path.join(UI, 'library', `${lang}.js`);

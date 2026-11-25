@@ -291,6 +291,16 @@
           <div class="ls-chips" id="ls-finger-chips" role="group" data-i18n-aria="lessons.fingers.title"></div>
         </section>
       </div>
+      <div id="ls-sheet" class="ls-sheet" hidden>
+        <button type="button" class="ls-exit" id="ls-sheet-exit" data-i18n="lessons.exit"></button>
+        <section class="ls-sheet-card" aria-labelledby="ls-sheet-title">
+          <p class="ls-card-kicker" id="ls-sheet-unit"></p>
+          <h3 id="ls-sheet-title"></h3>
+          <p class="hint" id="ls-sheet-pace"></p>
+          <div class="ls-tiers" id="ls-tiers" role="radiogroup" data-i18n-aria="lessons.sheet.tiers_aria"></div>
+          <button type="button" class="ls-go" id="ls-sheet-go"></button>
+        </section>
+      </div>
       <div id="ls-run" hidden>
         <button type="button" class="ls-exit" id="ls-exit" data-i18n="lessons.exit" data-i18n-title="lessons.exit_tip"></button>
         <div class="ls-run-head"><h3 id="ls-run-title"></h3><span class="ls-live"><span id="ls-timer-box" hidden><strong id="ls-timer">60</strong> s · </span><span data-i18n="unit.wpm"></span> <strong id="ls-wpm">–</strong> · <span data-i18n="lessons.accuracy"></span> <strong id="ls-acc">100 %</strong></span></div>
@@ -302,6 +312,7 @@
             <button type="button" role="radio" data-mode="pace" data-i18n="lessons.mode.pace" data-i18n-title="lessons.mode.pace_tip"></button>
           </div>
           <span class="ls-tools-gap"></span>
+          <button type="button" class="ghost ls-tool" id="ls-kb-toggle" data-i18n-title="lessons.kb.tip" hidden></button>
           <button type="button" class="ghost ls-tool" id="ls-hands" aria-pressed="true" data-i18n="lessons.hands" data-i18n-title="lessons.hands_tip" hidden></button>
           <button type="button" class="ghost ls-tool" id="ls-restart" data-i18n="lessons.restart" data-i18n-title="lessons.restart_tip"></button>
         </div>
@@ -313,13 +324,15 @@
         <div class="ls-kb" id="ls-kb"></div>
       </div>
       <div id="ls-result" class="ls-result" hidden aria-live="polite">
+        <div class="ls-res-medal" id="ls-res-medal" hidden></div>
         <div class="ls-res-stars" id="ls-res-stars"></div>
         <h3 id="ls-res-title"></h3>
         <p id="ls-res-line"></p>
         <p class="hint" id="ls-res-tip"></p>
         <div class="ls-res-nav">
           <button type="button" class="ghost" id="ls-back" data-i18n="lessons.back"></button>
-          <button type="button" class="ghost" id="ls-again" data-i18n="lessons.again"></button>
+          <button type="button" class="ghost" id="ls-same" data-i18n="lessons.same" data-i18n-title="lessons.same_tip"></button>
+          <button type="button" class="ghost" id="ls-again" data-i18n="lessons.other" data-i18n-title="lessons.other_tip"></button>
           <button type="button" id="ls-next" data-i18n="lessons.next"></button>
         </div>
       </div>

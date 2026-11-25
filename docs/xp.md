@@ -24,7 +24,10 @@
 | Atajos, fase A (contador) | 1 por cada 10 atajos | **10/día** | |
 | Atajos, fase B (niveles) | +5 / +10 / +15 / +25 | Una vez por atajo y nivel | Ver «Atajos» |
 | Logro | +25 bronce / +50 plata / +100 oro | Una vez | |
-| Lección (0.4) | +10, más +10 con un 95 % de precisión la primera vez | — | Se ajusta en la 0.4 |
+| Lección del camino, medalla nueva (1.2.0) | +20 bronce (Inicial) / +30 plata (Intermedio) / +40 oro (Difícil) | Una vez por lección, nivel y teclado | Ver «Niveles de las lecciones» |
+| Lección del camino, 3 ★ por primera vez en un nivel | +10 | Una vez por lección, nivel y teclado | Se suma a la medalla si llegan a la vez |
+| Lección del camino, repetición | +5 | **100/día** de repeticiones | Una vuelta que no consigue nada nuevo |
+| Otros ejercicios (biblioteca, pangramas, sprint, dedos, práctica) | +10, más +10 con un 95 % de precisión la primera vez | **100/día** (el mismo tope) | La regla de la 0.4, sin niveles |
 
 Un día normal da unos **200 XP**: algo más de la mitad viene de escribir y el resto de los hábitos.
 
@@ -78,6 +81,17 @@ El objetivo son **minutos activos escribiendo** (la suma de las ráfagas; las le
   - Se guardan por día local en la tabla `challenge_days` (migración 11: `day`, `swapped_out`, `swapped_in`, `deadline_min`), así que sobreviven a reinicios. Nada sale del PC.
 - **Pulsar un reto** lo despliega con una explicación corta con tus cifras reales (uno abierto a la vez; cada fila es un botón, con `aria-expanded`). Algunos añaden un botón: objetivo diario → Ajustes y el campo «Objetivo diario» (con un resalte breve), lección → Lecciones, atajos → sección de atajos.
 
+## Niveles de las lecciones (1.2.0)
+
+Cada lección del camino (fila central, superior, inferior, mayúsculas, números, puntuación, acentos, palabras frecuentes y frases) tiene tres niveles: **Inicial (bronce)**, **Intermedio (plata)** y **Difícil (oro)**. La biblioteca de textos, los pangramas, el sprint, el entrenador de dedos y la práctica del día siguen con una sola nota de estrellas.
+
+- **Medalla:** se gana al terminar el nivel (1 ★ o más). Las estrellas de cada nivel siguen las reglas de siempre (2 ★ con un 95 % de precisión; 3 ★ con un 98 % y el objetivo). Medallas y estrellas no se pierden nunca.
+- **Qué abre qué:** Intermedio se abre con 3 ★ en Inicial; Difícil, con 3 ★ en Intermedio. La lección siguiente se abre con **bronce y 2 ★** (antes bastaba con hacerla una vez). Una lección hecha, y todas las anteriores, siguen abiertas. Y una lección hecha antes de la 1.2.0 (un resultado de Inicial anterior a la migración, `lesson_tiers_since` en `settings`) sigue abriendo la siguiente con la regla antigua, aunque tenga 1 ★, así que el progreso de antes no bloquea nunca a nadie. Las instalaciones nuevas solo usan la regla nueva.
+- **Objetivo:** 70 % / 85 % / 90 % del ritmo de siempre (la media de 30 días; si aún no se conoce, la base de la unidad), con un tope por lección: la base de la unidad en Inicial, base × 1,3 en Intermedio y base × 1,6 en Difícil (× 0,8 en las tres primeras lecciones graduales). Nunca menos de 5 ppm. La lección se puntúa con el objetivo que mostró al empezar (la app comprueba que esté entre 5 ppm y el tope del nivel). **Se congela** con la primera vuelta de ese nivel (tabla `lesson_targets`), así que ir más rápido después no mueve la meta; mientras no se conoce el ritmo de siempre no se congela nada y el objetivo sigue a la base.
+- **Texto:** Inicial es el de siempre. Intermedio es 1,5 veces más largo y, si las letras conocidas forman bastantes palabras reales, las mezcla con el ejercicio. Difícil, igual de largo, añade mayúsculas y puntuación solo si ya se enseñaron en unidades anteriores, y empieza con el teclado y las manos ocultos (botón «Mostrar teclado», que se recuerda hasta cerrar la app).
+- **Al actualizar (migración 13):** los resultados de antes cuentan como Inicial (`lesson_results.tier` = 0), así que quien tenía 3 ★ ya tiene Intermedio abierto. No se vuelve a pagar nada: la medalla de bronce y las 3 ★ de Inicial solo dan XP si no estaban ya en el historial, y la clave de la 0.4 (`lesson:<teclado>:<id>`) cuenta como un bronce ya pagado. Las claves nuevas son `lesson:<teclado>:<id>:t<nivel>` (medalla) y `…:t<nivel>:3` (3 ★).
+- **Retos:** «Haz una lección» cuenta cualquier nivel.
+
 ## Logros (insignias)
 
 Se amplía la lista de la 0.3.3 con niveles de rareza:
@@ -106,6 +120,11 @@ Se amplía la lista de la 0.3.3 con niveles de rareza:
 | Maestro de atajos (1.000 atajos) | Oro |
 | Primer atajo dominado (fase B) | Bronce |
 | 10 atajos dominados | Oro |
+| Primer bronce (primera medalla de una lección) | Bronce |
+| 10 platas | Plata |
+| 25 oros | Oro |
+| Maestro de la fila central / superior / inferior (oro en todas sus lecciones, con un mismo teclado) | Plata |
+| Todo en oro (oro en todas las lecciones del camino, con un mismo teclado) | Oro |
 
 ## Niveles
 

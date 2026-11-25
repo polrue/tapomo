@@ -57,6 +57,14 @@ pub struct Facts {
     pub mastered_shortcuts: u32,
     /// Redeemed a supporter code: a thank-you badge.
     pub supporter: bool,
+    /// Lesson medals (1.2.0), one per path lesson, tier and layout: bronze, silver, gold.
+    pub lesson_medals: [u32; 3],
+    /// Some layout has gold in every path lesson of the home / top / bottom row unit…
+    pub gold_home: bool,
+    pub gold_top: bool,
+    pub gold_bottom: bool,
+    /// …or in every lesson of its whole path.
+    pub gold_all: bool,
 }
 
 /// A badge: id (also the i18n key `badge.<id>`), rarity, and the test that unlocks it.
@@ -103,6 +111,14 @@ pub const BADGES: &[Badge] = &[
     Badge { id: "first_mastered", rarity: Rarity::Bronze, progress: |f| (u64::from(f.mastered_shortcuts.min(1)), 1) },
     Badge { id: "mastered_10", rarity: Rarity::Gold, progress: |f| (u64::from(f.mastered_shortcuts), 10) },
     Badge { id: "supporter", rarity: Rarity::Gold, progress: |f| flag(f.supporter) },
+    // 1.2.0 lesson medals.
+    Badge { id: "lesson_bronze_1", rarity: Rarity::Bronze, progress: |f| (u64::from(f.lesson_medals[0].min(1)), 1) },
+    Badge { id: "lesson_silver_10", rarity: Rarity::Silver, progress: |f| (u64::from(f.lesson_medals[1]), 10) },
+    Badge { id: "lesson_gold_25", rarity: Rarity::Gold, progress: |f| (u64::from(f.lesson_medals[2]), 25) },
+    Badge { id: "gold_home", rarity: Rarity::Silver, progress: |f| flag(f.gold_home) },
+    Badge { id: "gold_top", rarity: Rarity::Silver, progress: |f| flag(f.gold_top) },
+    Badge { id: "gold_bottom", rarity: Rarity::Silver, progress: |f| flag(f.gold_bottom) },
+    Badge { id: "gold_all", rarity: Rarity::Gold, progress: |f| flag(f.gold_all) },
 ];
 
 pub fn find(id: &str) -> Option<&'static Badge> {
@@ -203,6 +219,17 @@ mod tests {
             assert!(!got.contains(&id), "{id} should be pending");
         }
         assert_eq!((find("bursts_10000").unwrap().progress)(&f), (1_000, 10_000));
+    }
+
+    #[test]
+    fn lesson_medal_badges() {
+        let f = Facts { lesson_medals: [1, 9, 0], ..Facts::default() };
+        assert_eq!(newly_earned(&f, &[]), ["lesson_bronze_1"]);
+        let f = Facts { lesson_medals: [30, 10, 25], gold_home: true, ..Facts::default() };
+        assert_eq!(newly_earned(&f, &[]), ["lesson_bronze_1", "lesson_silver_10", "lesson_gold_25", "gold_home"]);
+        assert_eq!((find("lesson_gold_25").unwrap().progress)(&Facts { lesson_medals: [3, 2, 1], ..Facts::default() }), (1, 25));
+        let f = Facts { gold_all: true, gold_top: true, gold_bottom: true, ..Facts::default() };
+        assert_eq!(newly_earned(&f, &[]), ["gold_top", "gold_bottom", "gold_all"]);
     }
 
     #[test]

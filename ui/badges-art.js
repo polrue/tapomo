@@ -25,6 +25,7 @@
     peach: '#ff9e7a', peachDark: '#f07f5e', cream: '#fff8ee', gold: '#ffcc4d', goldDark: '#f2a93b',
     flame: '#ff8a5c', flameIn: '#ffd56b', mint: '#8fd49a', sky: '#9fc8ff', lilac: '#c9b8ff',
     night: '#5d5a8a', blush: '#ff6f61', track: '#ffffff', heart: '#ff7f96', heartIn: '#ffb3c1',
+    bronze: '#e9794a', bronzeIn: '#f6a57f', silver: '#b7bfcc', silverIn: '#e9edf6',
   };
   const GHOST_FILL = '#b7b0c4';
   const GHOST_LINE = '#8d86a0';
@@ -107,6 +108,30 @@
   const ribbon = (c, d) =>
     `<path d="${d}" fill="none" stroke="${c.ink}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>` +
     `<path d="${d}" fill="none" stroke="${c.sky}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+  /** A lesson medal (1.2.0, the same drawing as the lessons map): two ribbon tails and a disc with a
+   * star, or with `text` on it. `tone`: 'bronze' | 'silver' | 'gold'. */
+  const lessonMedal = (c, cx, cy, r, tone, text) => {
+    const [fill, inner] = tone === 'gold' ? [c.gold, c.flameIn] : tone === 'silver' ? [c.silver, c.silverIn] : [c.bronze, c.bronzeIn];
+    const k = r / 10;
+    const P = (x, y) => `${f2(cx + x * k)} ${f2(cy + y * k)}`;
+    return `<path d="M${P(-7, -17)} L${P(-2, -17)} L${P(1, -8)} L${P(-4, -8)} Z" fill="${c.sky}" stroke="${c.ink}" stroke-width="1.4" stroke-linejoin="round"/>` +
+      `<path d="M${P(7, -17)} L${P(2, -17)} L${P(-1, -8)} L${P(4, -8)} Z" fill="${c.lilac}" stroke="${c.ink}" stroke-width="1.4" stroke-linejoin="round"/>` +
+      `<circle cx="${f2(cx)}" cy="${f2(cy)}" r="${f2(r)}" fill="${fill}" stroke="${c.ink}" stroke-width="1.7"/>` +
+      `<circle cx="${f2(cx)}" cy="${f2(cy)}" r="${f2(r * 0.72)}" fill="${inner}" stroke="${c.ink}" stroke-width="1" opacity=".95"/>` +
+      `<path d="M${P(-5.6, -2.5)} A${f2(r * 0.6)} ${f2(r * 0.6)} 0 0 1 ${P(-1.5, -6.2)}" fill="none" stroke="${c.white}" stroke-width="1.3" stroke-linecap="round" opacity=".85"/>` +
+      (text ? label(c, f2(cx), f2(cy + r * 0.32), text, f2(r * 0.85)) : `<polygon points="${starPts(cx, cy, r * 0.48, r * 0.21)}" fill="${c.white}" stroke="${c.ink}" stroke-width="1" stroke-linejoin="round"/>`);
+  };
+  /** A tiny three-row keyboard with one row (0 top, 1 home, 2 bottom) in the accent colour. */
+  const rows = (c, x, y, row) => {
+    let out = `<rect x="${x}" y="${y}" width="17" height="17" rx="3.4" fill="${c.cream}" stroke="${c.ink}" stroke-width="1.5"/>`;
+    for (let i = 0; i < 3; i++) {
+      for (let j = 0; j < 3; j++) {
+        out += `<rect x="${f2(x + 2.4 + j * 4.3)}" y="${f2(y + 2.4 + i * 4.3)}" width="3.5" height="3.5" rx=".9" fill="${i === row ? c.peach : c.white}" stroke="${c.ink}" stroke-width=".8"/>`;
+      }
+    }
+    return out;
+  };
 
   const PICTOS = {
     first_burst: (c) => key(c, 22, 25, 20, 17, true) + spark(c, 43.5, 22, 1.05) + spark(c, 20, 21.5, 0.6),
@@ -218,6 +243,16 @@
       `<path d="M34.6 38.5 H37.4 M36 37.1 V39.9" stroke="${c.ink}" stroke-width="1.4" stroke-linecap="round"/>` +
       key(c, 38.5, 31.5, 13, 14) + label(c, 45, 41, 'C', 9) +
       crown(c, 32, 28, 16) + spark(c, 17.5, 24, 0.55) + spark(c, 47, 23, 0.55),
+    // 1.2.0 lesson medals: the first bronze, 10 silvers, 25 golds…
+    lesson_bronze_1: (c) => lessonMedal(c, 32, 36, 10.5, 'bronze') + spark(c, 45.5, 24, 0.6),
+    lesson_silver_10: (c) => lessonMedal(c, 32, 36, 10.5, 'silver', '10'),
+    lesson_gold_25: (c) => lessonMedal(c, 32, 36, 10.5, 'gold', '25') + spark(c, 18, 24, 0.55) + spark(c, 46, 24, 0.55),
+    // …a whole row in gold (the keyboard shows which row)…
+    gold_top: (c) => lessonMedal(c, 26, 36, 9, 'gold') + rows(c, 35.5, 27.5, 0),
+    gold_home: (c) => lessonMedal(c, 26, 36, 9, 'gold') + rows(c, 35.5, 27.5, 1),
+    gold_bottom: (c) => lessonMedal(c, 26, 36, 9, 'gold') + rows(c, 35.5, 27.5, 2),
+    // …and every lesson of the path: three golds under a crown.
+    gold_all: (c) => lessonMedal(c, 20.5, 40, 6.6, 'gold') + lessonMedal(c, 43.5, 40, 6.6, 'gold') + lessonMedal(c, 32, 37.5, 8, 'gold') + crown(c, 32, 22, 13),
   };
   const fallback = (c) => star(c, 32, 32, 10);
 

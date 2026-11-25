@@ -126,7 +126,95 @@ const LessonLogic = (() => {
     return Math.max(0, (chars - errors) / 5 / (ms / 60_000));
   }
 
-  return { libLang, dailyIndex, pathUnlocked, byLevel, levelReached, plainText, sentences, trimTo, fingerScore, fingerWords, drillableKeys, pacerWpm, pacerPos, wordStart, advance, practiceChars, netWpm };
+  // ------------------------------------------------------------ tiers (1.2.0)
+  // Each lesson of the path has three tiers: 0 Inicial (bronze), 1 Intermedio (silver), 2 Difícil (gold).
+  // The same rules live in tapomo-core (lessons.rs), which stores the results and freezes the targets;
+  // these drive the page. `s` is a lesson's best stars per tier, `[Inicial, Intermedio, Difícil]`.
+  const TIERS = 3;
+  const TIER_SHARE = [0.7, 0.85, 0.9];
+  const TIER_CEILING = [1, 1.3, 1.6];
+  /** The gradual first lessons (two, three, four letters) ask for less speed. */
+  const GRADUAL = ['home-1a', 'home-1b', 'home-1'];
+
+  /** Tier 0 is always open; tier n opens with three stars in tier n-1. */
+  function tierOpen(s, tier) {
+    return tier === 0 || (tier > 0 && tier < TIERS && s[tier - 1] >= 3);
+  }
+
+  /** Highest tier with a medal (at least one star), or -1 with none yet. */
+  function medalOf(s) {
+    for (let i = TIERS - 1; i >= 0; i--) if (s[i] > 0) return i;
+    return -1;
+  }
+
+  /** The tier the start sheet picks: the highest open one without three stars (Difícil once all are). */
+  function defaultTier(s) {
+    for (let i = TIERS - 1; i >= 0; i--) if (tierOpen(s, i) && s[i] < 3) return i;
+    return TIERS - 1;
+  }
+
+  /** Which lessons of the path are open: the first; the next one with bronze and two stars in the
+   * previous one, or when the previous one was done before 1.2.0 (`legacy[i]`: under the old rule,
+   * done once opened the next one). A lesson done in any tier stays open, and so does every lesson
+   * before it, so old progress (or lessons inserted later) never locks. */
+  function pathOpen(stars, legacy = []) {
+    const done = (s) => s.some((x) => x > 0);
+    const later = new Array(stars.length + 1).fill(false);
+    for (let i = stars.length - 1; i >= 0; i--) later[i] = later[i + 1] || done(stars[i]);
+    return stars.map((_, i) => i === 0 || stars[i - 1][0] >= 2 || !!legacy[i - 1] || later[i]);
+  }
+
+  /** Target pace of a tier: 70 / 85 / 90 % of the everyday speed (the unit base while unknown), capped
+   * at the base × 1 / 1.3 / 1.6 (× 0.8 for the gradual lessons), at least 5 wpm. */
+  function tierTarget(base, gradual, everyday, tier) {
+    const t = Math.min(Math.max(tier, 0), TIERS - 1);
+    const ceiling = base * TIER_CEILING[t] * (gradual ? 0.8 : 1);
+    const ev = everyday > 0 ? everyday : base;
+    return Math.round(Math.max(5, Math.min(ev * TIER_SHARE[t], ceiling)));
+  }
+
+  /** Words of `words` typed only with the letters of `known` (lowercase, at least 2 letters). */
+  function knownWords(words, known) {
+    const ok = new Set(known);
+    return [...new Set(words)].filter((w) => w.length >= 2 && [...w].every((c) => ok.has(c)));
+  }
+
+  /** Intermedio/Difícil text: the drill's groups and real words in turns of two or three, until `len`. */
+  function mixTokens(drill, words, len, r) {
+    if (!words.length) return trimTo(drill.join(' '), len);
+    const out = [];
+    let size = 0, d = 0;
+    while (size < len) {
+      const fromWords = out.length % 5 >= 2; // two drill groups, three words, …
+      const w = fromWords || !drill.length ? words[Math.floor(r() * words.length)] : drill[d++ % drill.length];
+      if (out[out.length - 1] === w && words.length > 1) continue;
+      out.push(w);
+      size += w.length + 1;
+    }
+    return trimTo(out.join(' '), len);
+  }
+
+  /** Difícil: sentences of 3 to about 10 words, with a capital to start them and commas inside, but only
+   * what was already taught. `canCap(c)` says whether the capital of `c` can be typed. */
+  function decorate(tokens, { caps, punct, canCap = () => true }, r) {
+    if (!caps && !punct) return tokens.slice();
+    const up = (w) => (caps && canCap(w[0]) ? w[0].toUpperCase() + w.slice(1) : w);
+    const out = [];
+    let since = 0; // words in the sentence so far
+    tokens.forEach((w, i) => {
+      let x = since === 0 ? up(w) : w;
+      since++;
+      if (punct && i < tokens.length - 1 && /\p{L}$/u.test(x) && since >= 3) {
+        const p = r();
+        if (p < 0.12 + 0.04 * (since - 3)) { x += '.'; since = 0; } else if (p > 0.9) x += ',';
+      }
+      out.push(x);
+    });
+    if (punct && /\p{L}$/u.test(out[out.length - 1] || '')) out[out.length - 1] += '.';
+    return out;
+  }
+
+  return { TIERS, GRADUAL, tierOpen, medalOf, defaultTier, pathOpen, tierTarget, knownWords, mixTokens, decorate, libLang, dailyIndex, pathUnlocked, byLevel, levelReached, plainText, sentences, trimTo, fingerScore, fingerWords, drillableKeys, pacerWpm, pacerPos, wordStart, advance, practiceChars, netWpm };
 })();
 
 if (typeof window !== 'undefined') window.LessonLogic = LessonLogic;

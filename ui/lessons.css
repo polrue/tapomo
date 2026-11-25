@@ -99,3 +99,66 @@
   .ls-tools-gap { display: none; }
   .ls-modes button { padding: 4px 9px; }
 }
+
+/* 1.2.0 lesson tiers: Inicial (bronze), Intermedio (silver), Difícil (gold). Design: lab «Medallas», variant B. */
+.lessons {
+  --bronze: #e9794a; --bronze-d: #b4502a; --silver: #b7bfcc; --silver-d: #7d8799; --gold: #ffb81c; --gold-d: #c98600;
+}
+@media (prefers-color-scheme: dark) { .lessons { --silver: #c9d0dc; } }
+.ls-medal { display: block; flex: none; }
+.ls-medal.t0 { --mc: var(--bronze); --md: var(--bronze-d); }
+.ls-medal.t1 { --mc: var(--silver); --md: var(--silver-d); }
+.ls-medal.t2 { --mc: var(--gold); --md: var(--gold-d); }
+.ls-medal .c { fill: var(--mc); }
+.ls-medal .d { fill: var(--md); }
+.ls-medal .s { fill: #fff; opacity: .85; }
+.ls-medal .ring-empty { fill: none; stroke: var(--muted); stroke-width: 2; stroke-dasharray: 3 3.4; opacity: .7; }
+
+/* Map row: three medal slots that fill up, a thin 3-segment bar with the current tier's stars. */
+.ls-name { min-width: 0; overflow-wrap: anywhere; }
+.ls-prog { flex: none; display: inline-flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.ls-slots { display: flex; gap: 4px; }
+.ls-slot { opacity: .25; filter: grayscale(.4); }
+.ls-slot.open { opacity: .5; }
+.ls-slot.got { opacity: 1; filter: none; }
+.ls-bar3 { display: flex; gap: 2px; align-self: stretch; }
+.ls-bar3 i { flex: 1; height: 3px; border-radius: 999px; background: var(--line); }
+.ls-bar3 i.on { background: var(--gold); }
+.ls-medal-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: .85rem; }
+.ls-medal-legend > span:not(.ls-legend-text) { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; }
+.ls-legend-text { flex-basis: 100%; }
+
+/* Start sheet: the three tiers as a radio group, then «Empezar». */
+.ls-sheet-card { max-width: 560px; margin-top: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; }
+.ls-sheet-card h3 { margin: 0; font-size: 1.15rem; }
+.ls-sheet-card > .hint { margin: 2px 0 10px; }
+.ls-tiers { display: grid; gap: 8px; }
+.ls-tier { width: 100%; display: grid; grid-template-columns: auto 1fr auto; gap: 2px 12px; align-items: center; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; cursor: pointer; }
+.ls-tier:hover { background: var(--bg); color: var(--ink); border-color: var(--accent); }
+.ls-tier:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+.ls-tier .ls-medal { grid-row: span 2; }
+.ls-tier-name { font-size: 1rem; }
+.ls-tier .ls-obj { grid-column: 2; color: var(--muted); font-size: .85rem; font-weight: 600; }
+.ls-tstars { grid-row: span 2; grid-column: 3; display: flex; gap: 1px; }
+.ls-tier[aria-checked="true"], .ls-tier[aria-checked="true"]:hover { border-color: var(--accent-strong); background: color-mix(in srgb, var(--accent) 14%, var(--card)); box-shadow: inset 0 0 0 1px var(--accent-strong); }
+.ls-tier.locked { cursor: default; opacity: .6; }
+.ls-tier.locked:hover { border-color: var(--line); }
+.ls-tier.locked .ls-medal { filter: grayscale(1); opacity: .6; }
+.ls-need, .ls-hard-note { grid-column: 2 / 4; font-size: .82rem; font-weight: 700; color: var(--muted); }
+.ls-need::before { content: "🔒 "; }
+.ls-hard-note::before { content: "⌨️ "; }
+.ls-go { margin-top: 12px; }
+
+/* Result: a new medal pops in with its XP. */
+.ls-res-medal { display: grid; justify-items: center; gap: 4px; margin: 4px 0 6px; }
+.ls-res-medal .ls-medal { filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .18)); }
+.ls-res-xp { display: inline-block; padding: 2px 12px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 22%, var(--card)); font-weight: 800; font-size: .9rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .ls-res-medal .pop { animation: ls-pop .6s cubic-bezier(.2, 1.4, .4, 1) both; }
+  .ls-res-medal .ls-res-xp { animation: ls-rise .4s .35s ease-out both; }
+}
+@keyframes ls-pop { from { transform: scale(.3) rotate(-14deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes ls-rise { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }
+/* Result buttons as in the lab mock: the next step stands out, the rest are outlined. */
+.ls-res-nav .ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); }
+.ls-res-nav .ghost:hover { background: var(--cell-empty); color: var(--ink); }

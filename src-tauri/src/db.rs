@@ -9,7 +9,7 @@ use tapomo_core::Burst;
 const DEFAULT_EXCLUSIONS: [&str; 4] = ["KeePass.exe", "KeePassXC.exe", "1Password.exe", "Bitwarden.exe"];
 
 /// Schema version `migrate` ends at (`PRAGMA user_version`). A copy newer than this comes from a newer Tapomo.
-pub const SCHEMA_VERSION: i64 = 12;
+pub const SCHEMA_VERSION: i64 = 13;
 
 pub fn open(path: &Path) -> rusqlite::Result<Connection> {
     let conn = Connection::open(path)?;
@@ -225,6 +225,28 @@ fn migrate(conn: &Connection) -> rusqlite::Result<()> {
                  SELECT 'daily_goal_min', '10' WHERE NOT EXISTS (SELECT 1 FROM bursts) AND NOT EXISTS (SELECT 1 FROM lesson_results);
              INSERT OR IGNORE INTO settings(key, value) VALUES ('goal_auto', '0');
              PRAGMA user_version = 12;
+             COMMIT;",
+        )?;
+    }
+    if version < 13 {
+        // Lesson tiers (1.2.0): every result says its tier (0 Inicial, 1 Intermedio, 2 Difícil). Older
+        // results are tier 0, so the best stars so far become the Inicial stars. `lesson_tiers_since`
+        // (only when there were results) marks what was done under the old unlock rule ("done once"),
+        // which keeps opening the next lesson. Each tier's target pace is frozen by its first run once
+        // the everyday speed is known. Additive only.
+        conn.execute_batch(
+            "BEGIN;
+             INSERT OR IGNORE INTO settings(key, value)
+                 SELECT 'lesson_tiers_since', CAST(CAST(strftime('%s', 'now') AS INTEGER) * 1000 AS TEXT) WHERE EXISTS (SELECT 1 FROM lesson_results);
+             ALTER TABLE lesson_results ADD COLUMN tier INTEGER NOT NULL DEFAULT 0;
+             CREATE TABLE lesson_targets (
+                 layout TEXT NOT NULL,
+                 lesson_id TEXT NOT NULL,
+                 tier INTEGER NOT NULL,
+                 wpm REAL NOT NULL,
+                 PRIMARY KEY (layout, lesson_id, tier)
+             );
+             PRAGMA user_version = 13;
              COMMIT;",
         )?;
     }
@@ -990,7 +1012,8 @@ mod tests {
         c.execute("DELETE FROM settings WHERE key IN ('goal_auto', 'daily_goal_min')", []).unwrap();
         c.execute("INSERT INTO apps(exe) VALUES ('a.exe')", []).unwrap();
         c.execute("INSERT INTO bursts(app_id, start_ms, end_ms, chars, backspaces, word_deletes, best_streak) VALUES (1, 1, 2, 5, 0, 0, 5)", []).unwrap();
-        c.execute_batch("PRAGMA user_version = 11").unwrap();
+        // Back to a 1.0 schema (version 11): undo what migration 13 added, so it can run again.
+        c.execute_batch("ALTER TABLE lesson_results DROP COLUMN tier; DROP TABLE lesson_targets; PRAGMA user_version = 11").unwrap();
         migrate(&c).unwrap();
         let s = get_settings(&c).unwrap();
         assert!(!s.goal_auto);
