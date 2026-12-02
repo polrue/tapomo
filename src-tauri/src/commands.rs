@@ -368,11 +368,22 @@ pub fn apply_settings(app: &AppHandle, settings: Settings) -> CmdResult<()> {
         }
     }
 
+    // Windows refused to turn the StartupTask on (the user disabled it there): the caller gets the code back.
+    let mut startup_refused = None;
     if crate::packaged::is_packaged() {
         if settings.autostart != crate::packaged::startup_enabled() {
             if let Err(e) = crate::packaged::set_startup(settings.autostart) {
                 log::warn!("could not change the startup task: {e}");
+                if e == crate::packaged::ERR_DISABLED_BY_USER || e == crate::packaged::ERR_DISABLED_BY_POLICY {
+                    // Keep the stored setting honest: it is still off.
+                    let _ = state.with_db(|c| db::set_raw(c, "autostart", "0"));
+                    startup_refused = Some(e);
+                }
             }
+        }
+        // Turning it off in Ajustes is an answer too: never ask again.
+        if old.as_ref().is_some_and(|o| o.autostart) && !settings.autostart && startup_refused.is_none() {
+            let _ = state.with_db(|c| db::set_raw(c, AUTOSTART_ASK_NEVER, "1"));
         }
     } else {
         apply_autolaunch(app, settings.autostart);
@@ -385,7 +396,52 @@ pub fn apply_settings(app: &AppHandle, settings: Settings) -> CmdResult<()> {
     pet::sync(app, &state.shared);
     refresh_tray(app, &settings);
     let _ = app.emit("tapomo://settings", ());
-    Ok(())
+    startup_refused.map_or(Ok(()), Err)
+}
+
+/// Keys of the Store build's «¿Quieres que me abra con Windows?» question (see `autostart_ask_due`).
+const AUTOSTART_ASK_NEVER: &str = "autostart_ask_never";
+const AUTOSTART_ASK_AFTER: &str = "autostart_ask_after";
+const AUTOSTART_ASK_LAUNCHES: &str = "launch_count";
+/// «Ahora no»: ask again no sooner than a week later.
+const AUTOSTART_ASK_WAIT_SECS: u64 = 7 * 24 * 3600;
+
+fn now_secs() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
+/// Startup: counts this run (the question waits for the 2nd launch, so the first open is only the welcome).
+pub fn count_launch(conn: &Connection) {
+    let n = db::get_raw(conn, AUTOSTART_ASK_LAUNCHES).ok().flatten().and_then(|v| v.parse::<u32>().ok()).unwrap_or(0);
+    let _ = db::set_raw(conn, AUTOSTART_ASK_LAUNCHES, &n.saturating_add(1).to_string());
+}
+
+/// Whether the Store build should ask now to start with Windows: packaged, still off, the welcome seen,
+/// from the 2nd launch on, opened by hand (not by the StartupTask), not answered «no volver a preguntar»
+/// and past the «ahora no» wait. The window decides the rest (other dialogs on screen).
+#[tauri::command]
+pub fn autostart_ask_due(state: State<AppState>) -> bool {
+    if !crate::packaged::is_packaged() {
+        return false;
+    }
+    let due = state
+        .with_db(|c| {
+            let n = db::get_raw(c, AUTOSTART_ASK_LAUNCHES)?.and_then(|v| v.parse::<u32>().ok()).unwrap_or(0);
+            let after = db::get_raw(c, AUTOSTART_ASK_AFTER)?.and_then(|v| v.parse::<u64>().ok()).unwrap_or(0);
+            let never = db::get_raw(c, AUTOSTART_ASK_NEVER)?.is_some_and(|v| v == "1");
+            Ok(db::get_settings(c)?.welcome_done && n >= 2 && !never && now_secs() >= after)
+        })
+        .unwrap_or(false);
+    due && !crate::packaged::launched_at_startup() && !crate::packaged::startup_enabled()
+}
+
+/// The answer to the question: `later` («Ahora no», ask again in a week) or `never`.
+#[tauri::command]
+pub fn autostart_ask_answer(state: State<AppState>, answer: String) -> CmdResult<()> {
+    state.with_db(|c| match answer.as_str() {
+        "never" => db::set_raw(c, AUTOSTART_ASK_NEVER, "1"),
+        _ => db::set_raw(c, AUTOSTART_ASK_AFTER, &(now_secs() + AUTOSTART_ASK_WAIT_SECS).to_string()),
+    })
 }
 
 /// Names (never values) of the settings that differ.

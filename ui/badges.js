@@ -62,7 +62,7 @@ const Badges = (() => {
   /** Unseen badges get one small dialog (the history ones together), after any level reveal. */
   function maybeReveal() {
     const unseen = list.filter((b) => b.unseen);
-    const busy = !$('level-dialog').hidden || !$('welcome').hidden || !$('update-dialog').hidden;
+    const busy = !$('level-dialog').hidden || !$('welcome').hidden || !$('update-dialog').hidden || !$('autostart-dialog').hidden;
     if (!unseen.length || revealing || busy || document.hidden) return;
     revealing = true;
     const retro = unseen.every((b) => b.retro);

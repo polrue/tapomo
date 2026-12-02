@@ -385,12 +385,13 @@ function scheduleRefresh() {
 
 // ----------------------------------------------------------------- settings
 
-async function saveSettings(patch) {
+async function saveSettings(patch, rethrow = false) {
   settings = { ...settings, ...patch };
   try {
     await invoke('set_settings', { settings });
   } catch (e) {
     showError(e);
+    if (rethrow) throw e; // the caller wants to show why (e.g. Windows refused the startup task)
   }
 }
 
@@ -1076,10 +1077,10 @@ async function init() {
   renderExclusions().catch(showError);
   refreshAll();
   // «Novedades» (once after an update): waits for a visible window and for any other dialog to close.
-  WhatsNew.init();
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { refreshAll(); refreshPetState(); WhatsNew.maybeShow(); } });
+  WhatsNew.init().then(() => AutostartAsk.maybeShow());
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { refreshAll(); refreshPetState(); WhatsNew.maybeShow().then(() => AutostartAsk.maybeShow()); } });
   // XP changes while the window is closed are revealed when it opens (refreshAll -> Progress.refresh).
-  window.addEventListener('focus', () => { refreshPetState(); WhatsNew.maybeShow(); });
+  window.addEventListener('focus', () => { refreshPetState(); WhatsNew.maybeShow().then(() => AutostartAsk.maybeShow()); });
 }
 
 init().catch(showError);

@@ -61,8 +61,13 @@ pub fn startup_enabled() -> bool {
     false
 }
 
+/// `set_startup` error when the user switched the StartupTask off in Task Manager or Settings > Apps > Startup.
+pub const ERR_DISABLED_BY_USER: &str = "startup_disabled_by_user";
+/// `set_startup` error when a policy (company, parental controls) keeps the StartupTask off.
+pub const ERR_DISABLED_BY_POLICY: &str = "startup_disabled_by_policy";
+
 /// Turns the StartupTask on or off. Turning it on fails when the user disabled it from Windows,
-/// which only Windows itself can undo.
+/// which only Windows itself can undo: that is reported as [`ERR_DISABLED_BY_USER`] (or `..._BY_POLICY`).
 #[cfg(windows)]
 pub fn set_startup(enable: bool) -> Result<(), String> {
     use windows::ApplicationModel::StartupTaskState;
@@ -70,6 +75,12 @@ pub fn set_startup(enable: bool) -> Result<(), String> {
         let task = startup_task()?;
         if enable {
             let state = task.RequestEnableAsync()?.get()?;
+            if state == StartupTaskState::DisabledByUser {
+                return Ok(Err(ERR_DISABLED_BY_USER.to_string()));
+            }
+            if state == StartupTaskState::DisabledByPolicy {
+                return Ok(Err(ERR_DISABLED_BY_POLICY.to_string()));
+            }
             if state != StartupTaskState::Enabled && state != StartupTaskState::EnabledByPolicy {
                 return Ok(Err(format!("startup task state {}", state.0)));
             }

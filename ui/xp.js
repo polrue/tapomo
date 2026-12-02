@@ -603,7 +603,7 @@ const Progress = (() => {
 
   /** Shows the level reached (or the history message) once, with its rewards and "put it on" buttons. */
   function maybeReveal() {
-    if (!st || revealing || toastOpen() || document.hidden || !$('welcome').hidden || WhatsNew.isOpen()) return;
+    if (!st || revealing || toastOpen() || document.hidden || !$('welcome').hidden || WhatsNew.isOpen() || !$('autostart-dialog').hidden) return;
     const retro = st.retro_level;
     if (st.level <= st.seen_level && !retro) return;
     revealing = true;

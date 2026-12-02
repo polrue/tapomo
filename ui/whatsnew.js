@@ -30,7 +30,7 @@ const WhatsNew = (() => {
 
   const key = (v) => `wn.${v.replace(/\./g, '_')}`;
   const isOpen = () => open;
-  const blocked = () => document.hidden || open || !$('welcome').hidden || !$('update-dialog').hidden || !$('level-dialog').hidden;
+  const blocked = () => document.hidden || open || !$('welcome').hidden || !$('update-dialog').hidden || !$('level-dialog').hidden || !$('autostart-dialog').hidden;
 
   function close() {
     if (!open) return;
@@ -39,6 +39,7 @@ const WhatsNew = (() => {
     document.querySelectorAll('.top, main').forEach((n) => (n.inert = false));
     if (opener && opener.isConnected) opener.focus({ preventScroll: true });
     Progress.maybeReveal(); // a level reveal may have waited for the card
+    AutostartAsk.maybeShow(); // so may the «abrir con Windows» question
   }
 
   function onKey(e) {

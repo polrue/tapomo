@@ -46,7 +46,7 @@ const Support = (() => {
    */
   function happyMoment(daysUsed) {
     if (supporter || daysUsed < 7 || Date.now() - lastAsked() < ASK_EVERY_MS) return;
-    if (['level-dialog', 'badge-dialog', 'league-dialog', 'welcome', 'update-dialog'].some((id) => !$(id).hidden)) return;
+    if (['level-dialog', 'badge-dialog', 'league-dialog', 'welcome', 'update-dialog', 'autostart-dialog'].some((id) => !$(id).hidden)) return;
     try { localStorage.setItem(KEY, String(Date.now())); } catch (_) { /* optional */ }
     const close = () => {
       $('support-dialog').hidden = true;

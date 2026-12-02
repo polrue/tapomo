@@ -388,3 +388,14 @@ a.pill, button.pill { display: inline-block; text-decoration: none; padding: 2px
   .goal-arc { transition: none; }
   .goal-ring.pop { animation: none; }
 }
+
+/* Store build: «¿Quieres que me abra con Windows?» (reuses the welcome overlay and card). */
+.autostart-card .welcome-stage .mascot { width: 120px; height: 120px; }
+.autostart-card .welcome-body { min-height: 0; }
+.autostart-card .welcome-body p { margin: 0 0 10px; }
+.autostart-card .as-small { font-size: .9rem; }
+.as-error { padding: 10px 12px; border-radius: 12px; background: var(--cell-empty); color: var(--ink) !important; font-size: .92rem !important; font-weight: 700; text-align: left; }
+.as-actions { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 14px; }
+.as-actions #as-yes { min-height: 44px; padding: 8px 26px; border-radius: 999px; font-weight: 800; }
+.as-actions .ghost { padding: 6px 18px; border-radius: 999px; background: none; color: var(--muted); }
+.as-actions .ghost:hover { background: var(--cell-empty); color: var(--ink); }

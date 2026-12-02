@@ -54,7 +54,7 @@ const League = (() => {
 
   /** The finished week's result, once (after the level and badge dialogs). */
   function maybeReveal() {
-    const busy = ['level-dialog', 'badge-dialog', 'welcome', 'update-dialog', 'weekly-dialog'].some((id) => !$(id).hidden);
+    const busy = ['level-dialog', 'badge-dialog', 'welcome', 'update-dialog', 'autostart-dialog', 'weekly-dialog'].some((id) => !$(id).hidden);
     if (!st || !st.result || revealing || busy || document.hidden) return;
     revealing = true;
     const r = st.result;

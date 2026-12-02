@@ -555,6 +555,24 @@
     </div>
   </div>
 
+  <!-- Store build: «¿Quieres que me abra con Windows?». Built by autostart-ask.js. -->
+  <div id="autostart-dialog" class="welcome" hidden>
+    <div class="welcome-card autostart-card" role="dialog" aria-modal="true" aria-labelledby="as-title" aria-describedby="as-text" tabindex="-1">
+      <div class="welcome-stage"><svg id="as-mascot" viewBox="0 0 160 160" role="img" aria-label="Tapomo"></svg></div>
+      <div class="welcome-body">
+        <h2 id="as-title" data-i18n="autostart.title"></h2>
+        <p id="as-text" data-i18n="autostart.text"></p>
+        <p class="as-small" data-i18n="autostart.small"></p>
+        <p id="as-error" class="as-error" role="alert" hidden></p>
+      </div>
+      <div class="as-actions">
+        <button type="button" id="as-yes" data-i18n="autostart.yes"></button>
+        <button type="button" class="ghost" id="as-later" data-i18n="autostart.later"></button>
+        <button type="button" class="ghost" id="as-never" data-i18n="autostart.never"></button>
+      </div>
+    </div>
+  </div>
+
   <!-- «Novedades» card, once after an update (1.1.0). Built by whatsnew.js. -->
   <div id="whatsnew-dialog" class="welcome" hidden>
     <div class="welcome-card wn-card" role="dialog" aria-modal="true" aria-labelledby="wn-title" tabindex="-1">
@@ -677,6 +695,7 @@
   <script src="weekly.js"></script>
   <script src="league.js"></script>
   <script src="whatsnew.js"></script>
+  <script src="autostart-ask.js"></script>
   <script src="xp.js"></script>
   <script src="app.js"></script>
 </body>

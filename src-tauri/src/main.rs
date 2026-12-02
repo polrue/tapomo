@@ -136,6 +136,9 @@ fn main() {
             pet::pet_update_moment,
             pet::whats_new_pending,
             pet::whats_new_done,
+            pet::pet_thanks,
+            commands::autostart_ask_due,
+            commands::autostart_ask_answer,
             pet::pet_menu,
             pet::get_pet_state,
             pet::pet_cancel_snooze,
@@ -177,6 +180,7 @@ fn main() {
             }
             log::info!("database: {}", db_path.display());
             let conn = db::open(&db_path)?;
+            commands::count_launch(&conn);
             let mut settings = db::get_settings(&conn)?;
             // The Store package keeps the stored setting in step with its StartupTask, which the
             // user can also switch from Windows (and which starts off).

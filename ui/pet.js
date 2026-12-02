@@ -791,6 +791,7 @@ async function init() {
     listen('tapomo://shortcut-learnt', (e) => onShortcutLearnt(e.payload)),
     listen('tapomo://settings', () => loadSettings().catch(console.error)),
     listen('tapomo://pet-say', () => onClick()),
+    listen('tapomo://pet-thanks', () => { Mascot.jump(svg, { big: false }); say('pet.thanks', TIP_MS); }),
     listen('tapomo://pet-state', (e) => onPetState(e.payload)),
     listen('tapomo://pet-hover', (e) => setHover(!!e.payload)),
     listen('tapomo://cursor', (e) => Mascot.lookAtPoint(svg, e.payload.x, e.payload.y)),
