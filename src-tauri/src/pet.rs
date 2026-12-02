@@ -29,6 +29,8 @@ const POLL: Duration = Duration::from_millis(40);
 const POLL_HIDDEN: Duration = Duration::from_millis(250);
 /// The cursor position is sent to the page (for the eyes) at most this often.
 const CURSOR_EVERY: Duration = Duration::from_millis(50);
+/// How often the poll checks that the window is still topmost.
+const TOPMOST_EVERY: Duration = Duration::from_secs(2);
 
 /// Body rectangle in physical px relative to the window's top-left, as reported by the page.
 #[derive(Clone, Copy, Default)]
@@ -147,6 +149,10 @@ pub fn sync(app: &AppHandle, shared: &Shared) {
     if let Some(window) = app.get_webview_window(LABEL) {
         if visible {
             let _ = window.show();
+            // Showing a window can drop it below the others (seen on the store build).
+            if let Some(rt) = app.try_state::<PetRuntime>() {
+                platform::set_topmost(rt.hwnd.load(Ordering::Relaxed));
+            }
         } else if fullscreen {
             // A game or presentation just took the screen: no animation over it.
             let _ = window.hide();
@@ -242,6 +248,7 @@ fn spawn_poll(app: AppHandle) {
     let spawned = std::thread::Builder::new().name("tapomo-pet".into()).spawn(move || {
         let mut last_cursor = (i32::MIN, i32::MIN);
         let mut last_sent = Instant::now();
+        let mut last_topmost = Instant::now();
         loop {
             let visible = app.try_state::<AppState>().is_some_and(|s| s.shared.pet_visible.load(Ordering::Relaxed));
             if !visible {
@@ -250,10 +257,24 @@ fn spawn_poll(app: AppHandle) {
             }
             std::thread::sleep(POLL);
             poll_once(&app, &mut last_cursor, &mut last_sent);
+            if last_topmost.elapsed() >= TOPMOST_EVERY {
+                last_topmost = Instant::now();
+                keep_on_top(&app);
+            }
         }
     });
     if let Err(e) = spawned {
         log::error!("could not start pet hit-test thread: {e}");
+    }
+}
+
+/// The store build was seen ending up below normal windows: re-assert "always on top" when it is lost.
+fn keep_on_top(app: &AppHandle) {
+    let Some(rt) = app.try_state::<PetRuntime>() else { return };
+    let hwnd = rt.hwnd.load(Ordering::Relaxed);
+    if hwnd != 0 && !platform::is_topmost(hwnd) {
+        log::warn!("pet window lost always-on-top; restoring it");
+        platform::set_topmost(hwnd);
     }
 }
 

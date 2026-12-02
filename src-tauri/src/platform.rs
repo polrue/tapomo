@@ -215,3 +215,32 @@ pub fn make_noactivate(hwnd: isize) {
 
 #[cfg(not(windows))]
 pub fn make_noactivate(_hwnd: isize) {}
+
+/// Puts the window back above every normal window without moving, resizing or activating it.
+#[cfg(windows)]
+pub fn set_topmost(hwnd: isize) {
+    use ::windows::Win32::Foundation::HWND;
+    use ::windows::Win32::UI::WindowsAndMessaging::{
+        SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE,
+    };
+    // SAFETY: z-order change of a window we own; nothing else about it is touched.
+    let _ = unsafe { SetWindowPos(HWND(hwnd as _), HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER) };
+}
+
+#[cfg(not(windows))]
+pub fn set_topmost(_hwnd: isize) {}
+
+/// `true` when the window still has `WS_EX_TOPMOST` (the store build has been seen losing it).
+#[cfg(windows)]
+pub fn is_topmost(hwnd: isize) -> bool {
+    use ::windows::Win32::Foundation::HWND;
+    use ::windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWL_EXSTYLE, WS_EX_TOPMOST};
+    // SAFETY: plain read of the extended style of a window we own.
+    let style = unsafe { GetWindowLongPtrW(HWND(hwnd as _), GWL_EXSTYLE) };
+    style as u32 & WS_EX_TOPMOST.0 != 0
+}
+
+#[cfg(not(windows))]
+pub fn is_topmost(_hwnd: isize) -> bool {
+    true
+}
