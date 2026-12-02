@@ -538,6 +538,7 @@ mod tests {
         assert!(keystore::is_encrypted(&db_path));
         let raw = Connection::open(&db_path).unwrap();
         assert!(raw.query_row("SELECT COUNT(*) FROM settings", [], |r| r.get::<_, i64>(0)).is_err());
+        drop(raw); // Windows cannot move a file that is still open
         assert_eq!(marker(&db_path).as_deref(), Some("plain-copy"));
         // …and so does restoring the encrypted copy.
         let live = db::open(&db_path).unwrap();
