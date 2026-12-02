@@ -124,7 +124,7 @@ test('GET league: members only, sorted by xp, `up` when beating their own previo
   await score(env, code, bea, 300); // no previous week → not "up"
   // carl: nothing this week → xp 0
 
-  let res = await view(env, code, pol);
+  let res = await view(env, code, bea); // a plain member: no ids, no `owner`
   assert.equal(res.status, 200);
   assert.deepEqual(res.json, {
     name: 'Liga de la oficina',
@@ -203,6 +203,22 @@ test('the creator owns the league; joiners do not; old leagues have no owner', a
   const res = await call(env, 'DELETE', `/v1/leagues/${code}/members/${ana.id}`, { headers: auth(pol) });
   assert.equal(res.status, 403);
   assert.deepEqual(res.json, { error: 'not_owner' });
+});
+
+test('GET exposes member ids only to the league owner', async () => {
+  const env = makeEnv();
+  const { code, ...pol } = (await create(env)).json;
+  const ana = (await join(env, code, 'Ana')).json;
+  let res = await view(env, code, pol);
+  assert.equal(res.json.owner, true);
+  assert.deepEqual(res.json.members.map((m) => m.id).sort(), [pol.member_id, ana.member_id].sort());
+  res = await view(env, code, ana);
+  assert.equal(res.json.owner, undefined);
+  assert.ok(res.json.members.every((m) => !('id' in m)));
+  // A league without owner (created before 1.2.0) shows ids to nobody.
+  env.DB.rows('UPDATE leagues SET owner_member_id = NULL WHERE code = ? RETURNING 1', code);
+  res = await view(env, code, pol);
+  assert.ok(res.json.members.every((m) => !('id' in m)) && res.json.owner === undefined);
 });
 
 test('DELETE /members/:id lets the owner remove another member (and only the owner)', async () => {

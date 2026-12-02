@@ -50,6 +50,8 @@
 .lg-pos { flex: none; width: 2.4em; color: var(--muted); font-weight: 800; }
 .lg-who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lg-xp { color: var(--muted); font-size: 0.85rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lg-kick { margin-left: 4px; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; color: var(--muted); font-size: 0.75rem; font-weight: 400; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.lg-kick:hover { background: none; color: var(--accent-strong); }
 .lg-up { color: #2d8a3a; font-weight: 800; }
 @media (prefers-color-scheme: dark) { .lg-up { color: #6fcf7d; } }
 .lg-hint { margin: 0; color: var(--muted); font-size: 0.85rem; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

@@ -36,7 +36,7 @@ Todas las respuestas llevan `Cache-Control: no-store`. Los errores son `{"error"
 | `POST /v1/leagues` | `{name, nickname}` | `201 {code, member_id, member_secret}`. El creador entra en la liga. |
 | `POST /v1/leagues/:code/join` | `{nickname}` | `201 {member_id, member_secret}`. `409 nickname_taken` / `409 league_full` (50). |
 | `POST /v1/leagues/:code/score` | `{member_id, member_secret, week, xp}` | `204`. Sobrescribe la XP de esa semana. |
-| `GET /v1/leagues/:code?week=…` | Cabecera `Authorization: Bearer <member_id>.<member_secret>` | `{name, week, members: [{nickname, xp, up}]}` ordenado por XP. Sin `week`, la semana actual. |
+| `GET /v1/leagues/:code?week=…` | Cabecera `Authorization: Bearer <member_id>.<member_secret>` | `{name, week, members: [{nickname, xp, up}]}` ordenado por XP. Sin `week`, la semana actual. Solo si quien llama es el propietario, la respuesta añade `owner: true` y un `id` por miembro (para expulsar); los demás nunca ven ids. |
 | `DELETE /v1/leagues/:code/members/me` | Misma cabecera | `204`. Borra el miembro y sus puntuaciones; si la liga se queda vacía, también la liga. |
 | `DELETE /v1/leagues/:code/members/:member_id` | Cabecera `Authorization` del **propietario** | `204`. El propietario expulsa a otro miembro y se borran sus puntuaciones. `403 not_owner` si quien llama no es el propietario (o la liga no tiene); `400 cannot_remove_self` si es él mismo (para irse, `members/me`); `404` si ese miembro no está en la liga. Sin lista de bloqueo: el expulsado puede volver a entrar con el código (su app recibirá `401` en la siguiente llamada). |
 

@@ -406,11 +406,12 @@ async function postScore(env, request, code, nowMs) {
 async function getLeague(env, request, url, code, nowMs) {
   if (!(await leagueExists(env, code))) throw new HttpError(404, 'not_found');
   const { memberId, secret } = bearer(request);
-  await authMember(env, code, memberId, secret);
+  const me = await authMember(env, code, memberId, secret);
   const w = url.searchParams.has('week') ? week(url.searchParams.get('week')) : isoWeek(new Date(nowMs));
-  const league = await env.DB.prepare('SELECT name FROM leagues WHERE code = ?').bind(code).first();
+  const league = await env.DB.prepare('SELECT name, owner_member_id AS owner FROM leagues WHERE code = ?').bind(code).first();
+  const isOwner = league.owner === me;
   const { results } = await env.DB.prepare(
-    `SELECT m.nickname AS nickname, COALESCE(s.xp, 0) AS xp, p.xp AS prev
+    `SELECT m.id AS id, m.nickname AS nickname, COALESCE(s.xp, 0) AS xp, p.xp AS prev
      FROM members m
      LEFT JOIN league_scores s ON s.member_id = m.id AND s.week = ?
      LEFT JOIN league_scores p ON p.member_id = m.id AND p.week = ?
@@ -423,7 +424,9 @@ async function getLeague(env, request, url, code, nowMs) {
     name: league.name,
     week: w,
     // `up`: beat their own previous week. No previous week → nothing to beat yet → false.
-    members: results.map((r) => ({ nickname: r.nickname, xp: Number(r.xp), up: r.prev !== null && Number(r.xp) > Number(r.prev) })),
+    // Member ids go only to the owner, who needs them to remove someone: nobody else can tell who is who.
+    ...(isOwner ? { owner: true } : {}),
+    members: results.map((r) => ({ ...(isOwner ? { id: r.id } : {}), nickname: r.nickname, xp: Number(r.xp), up: r.prev !== null && Number(r.xp) > Number(r.prev) })),
   };
 }
 

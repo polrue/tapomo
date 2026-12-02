@@ -179,7 +179,8 @@ const Social = (() => {
     return { idx: b.members.findIndex((m) => mine(l, m)), total: b.members.length, members: b.members };
   }
 
-  function table(l, members, from, to) {
+  /** `kick`: the full table of a league you own, with a discreet «Quitar» on every other member. */
+  function table(l, members, from, to, kick) {
     const ol = el('ol', 'lg-list');
     members.slice(from, to).forEach((m, i) => {
       const me = mine(l, m);
@@ -191,6 +192,7 @@ const Social = (() => {
         up.title = t('social.improved');
         li.append(up);
       }
+      if (kick && m.id && !me) li.append(btn(t('social.kick'), 'lg-kick', () => kickMember(l, m).catch(showError)));
       ol.append(li);
     });
     return ol;
@@ -210,7 +212,7 @@ const Social = (() => {
   function details(l, withTable) {
     const wrap = el('div', 'lg-more');
     const st = standing(l);
-    if (withTable && st) wrap.append(table(l, st.members, 0, st.members.length));
+    if (withTable && st) wrap.append(table(l, st.members, 0, st.members.length, boards.get(l.code).b.owner === true));
     if ((boards.get(l.code) || {}).offline) wrap.append(el('p', 'lg-note', t('social.offline')));
     const code = el('p', 'lg-hint');
     code.append(`${t('social.invite_code')} `, el('strong', 'lg-code', l.code), copyButton(l));
@@ -464,6 +466,23 @@ const Social = (() => {
     notice = '';
     await forget(l);
     renderLines();
+  }
+
+  /** The owner removes someone: they lose their XP here, but with the code they can join again (no ban list). */
+  async function kickMember(l, m) {
+    if (!confirm(t('social.kick.confirm', { nick: m.nickname, name: l.name || l.code }))) return;
+    try {
+      await api('DELETE', `/leagues/${l.code}/members/${encodeURIComponent(m.id)}`, null, l);
+    } catch (e) {
+      // 404: already gone, just refresh the board below. Anything else: say it didn't work.
+      if (String(e.message) !== 'not_found') {
+        notice = t(String(e.message) === 'not_owner' ? 'social.kick.not_owner' : 'social.offline');
+        renderLines();
+        return;
+      }
+    }
+    notice = '';
+    await syncOne(l, true);
   }
 
   /** Sends this week's XP (league XP: no history or badge XP) at most every half hour per league. */
