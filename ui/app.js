@@ -457,6 +457,7 @@ function bindControls() {
   $('s-check-now').addEventListener('click', () => checkNow());
   $('update-pill').addEventListener('click', () => UpdateDialog.open());
   $('welcome-again').addEventListener('click', () => Welcome.open());
+  $('about-news').addEventListener('click', () => WhatsNew.open(installed));
   $('s-paused').addEventListener('change', async () => {
     await saveSettings({ paused: $('s-paused').checked });
     renderSettings();
@@ -774,6 +775,10 @@ function compareSemver(a, b) {
 }
 
 function renderVersion() {
+  if (installed) {
+    $('about-version').textContent = t('about.version', { v: installed });
+    WhatsNew.renderCard(installed);
+  }
   const link = $('version-link');
   const pill = $('update-pill');
   link.hidden = !installed;
@@ -1057,7 +1062,6 @@ async function init() {
   glueInfo();
   try {
     installed = await window.__TAURI__.app.getVersion();
-    $('about-version').textContent = t('about.version', { v: installed });
   } catch (e) {
     showError(e);
   }

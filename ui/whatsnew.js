@@ -1,7 +1,7 @@
 // «Novedades» card: shown once, the first time the main window is visible after an update (never on a fresh
 // install). Rust keeps the pending version (`whats_new_pending` / `whats_new_done`); the texts are the locale
 // keys `wn.<version>.<line>.t|d`. A new version only needs an entry in NOTES (and its keys); a version
-// without an entry never shows the card.
+// without an entry never shows the card. The same entries feed the permanent card on «Mi Tapomo» (`renderCard`).
 const WhatsNew = (() => {
   const $ = (id) => document.getElementById(id);
   const RELEASE_PAGE = 'https://github.com/polrue/tapomo/releases/tag/v';
@@ -21,6 +21,8 @@ const WhatsNew = (() => {
   };
   // 1.1.1 only fixes lessons: most users arrive from 1.0.2, so it shows the 1.1.0 card (`texts`: whose keys to use).
   NOTES['1.1.1'] = { ...NOTES['1.1.0'], texts: '1.1.0' };
+  // TODO(1.2.0): add NOTES['1.2.0'] (+ its `wn.1_2_0.*` keys in every locale) once Pol approves the texts; until then
+  // the card on «Mi Tapomo» and the forced dialog fall back to the newest entry that exists.
 
   let pending = null; // version waiting for its card
   let open = false;
@@ -61,6 +63,20 @@ const WhatsNew = (() => {
     $('wn-cap').addEventListener('click', () => { close(); SectionNav.jump('wardrobe'); });
   }
 
+  /** Entries newest first for the «Novedades» card; versions that share their texts (1.1.0, 1.1.1) are one entry. */
+  function history() {
+    const groups = new Map();
+    for (const v of Object.keys(NOTES)) {
+      const id = NOTES[v].texts || v;
+      if (!groups.has(id)) groups.set(id, { id, versions: [] });
+      groups.get(id).versions.push(v);
+    }
+    return [...groups.values()].reverse().map((g) => {
+      const { versions } = g;
+      return { ...g, label: versions.length > 1 ? `${versions[0]} – ${versions[versions.length - 1]}` : versions[0] };
+    });
+  }
+
   function line(v, l, owned) {
     const li = document.createElement('li');
     const ic = document.createElement('span');
@@ -95,6 +111,45 @@ const WhatsNew = (() => {
     return li;
   }
 
+  const lines = (v, owned) => NOTES[v].lines.map((l) => line(v, l, owned));
+
+  /** The permanent «Novedades» card (Mi Tapomo): the running version's lines open, older versions folded below. */
+  function renderCard(installed) {
+    const card = $('news');
+    const all = history();
+    // The running version, or the newest entry that exists while its own has no texts yet.
+    const cur = all.find((g) => g.versions.includes(installed)) || all[0];
+    card.hidden = !cur;
+    if (!cur) return;
+    const head = document.createElement('p');
+    head.className = 'news-ver';
+    head.textContent = t('about.version', { v: cur.label });
+    const ul = document.createElement('ul');
+    ul.className = 'wn-list';
+    ul.append(...lines(cur.id, [])); // no «Ya son tuyos» variant here: the card is a plain list
+    const parts = [head, ul];
+    const older = all.filter((g) => g !== cur);
+    if (older.length) {
+      const box = document.createElement('details');
+      box.className = 'news-old';
+      const sum = document.createElement('summary');
+      sum.textContent = t('wn.card.older');
+      box.append(sum);
+      for (const g of older) {
+        const d = document.createElement('details');
+        const s = document.createElement('summary');
+        s.textContent = t('about.version', { v: g.label });
+        const u = document.createElement('ul');
+        u.className = 'wn-list';
+        u.append(...lines(g.id, []));
+        d.append(s, u);
+        box.append(d);
+      }
+      parts.push(box);
+    }
+    $('news-body').replaceChildren(...parts);
+  }
+
   async function show(v, level) {
     const note = NOTES[v];
     if (!mounted) mount();
@@ -110,7 +165,7 @@ const WhatsNew = (() => {
     Wardrobe.preview(svg, { skin: 'clasico', acc: note.hero });
     Mascot.setFace(svg, { eyes: 'sparkle', mouth: 'big', cheeks: true });
     hero.append(svg);
-    $('wn-list').replaceChildren(...note.lines.map((l) => line(note.texts || v, l, owned)));
+    $('wn-list').replaceChildren(...lines(note.texts || v, owned));
     $('wn-all').href = RELEASE_PAGE + v;
     $('wn-cap').hidden = !owned.includes('helice');
     Wardrobe.markNewRewardsSeen();

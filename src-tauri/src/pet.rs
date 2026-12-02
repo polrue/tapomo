@@ -517,11 +517,12 @@ pub fn pet_menu(app: AppHandle, state: tauri::State<AppState>) -> Result<(), Str
     let tr = |k: &str| i18n::tr(lang, k);
     let open = MenuItem::with_id(&app, "pet_open", tr("pet.menu.open"), true, None::<&str>).map_err(|e| e.to_string())?;
     let leagues = MenuItem::with_id(&app, "pet_leagues", tr("pet.menu.leagues"), true, None::<&str>).map_err(|e| e.to_string())?;
+    let news = MenuItem::with_id(&app, "pet_news", tr("pet.menu.news"), true, None::<&str>).map_err(|e| e.to_string())?;
     let say = MenuItem::with_id(&app, "pet_say", tr("pet.menu.say"), true, None::<&str>).map_err(|e| e.to_string())?;
     let hour = MenuItem::with_id(&app, "pet_hide_hour", tr("pet.menu.hide_hour"), true, None::<&str>).map_err(|e| e.to_string())?;
     let hide = MenuItem::with_id(&app, "pet_hide", tr("pet.menu.hide"), true, None::<&str>).map_err(|e| e.to_string())?;
     let pause = CheckMenuItem::with_id(&app, "pet_pause", tr("pet.menu.pause"), true, settings.paused, None::<&str>).map_err(|e| e.to_string())?;
-    let menu = Menu::with_items(&app, &[&open, &leagues, &say, &hour, &hide, &pause]).map_err(|e| e.to_string())?;
+    let menu = Menu::with_items(&app, &[&open, &leagues, &news, &say, &hour, &hide, &pause]).map_err(|e| e.to_string())?;
     // A newer version is known: «Actualizar a la versión X» (the Store build: opens the Store) goes on top.
     if let Some(v) = crate::updater::menu_version(&app) {
         let label = if crate::packaged::is_packaged() { tr("pet.menu.update_store") } else { tr("pet.menu.update").replace("{v}", &v) };
@@ -541,6 +542,7 @@ pub fn on_menu_event(app: &AppHandle, id: &str) {
             crate::show_main(app);
             let _ = app.emit_to("main", "tapomo://goto", "league");
         }
+        "pet_news" => pet_open_news(app.clone()),
         "pet_say" => {
             let _ = app.emit_to(LABEL, "tapomo://pet-say", ());
         }

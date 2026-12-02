@@ -345,3 +345,11 @@
 .wn-cap:hover { background: var(--wn-link); color: var(--card, #fff); }
 .wn-card button:focus-visible, .wn-card a:focus-visible { outline: 2px solid var(--wn-link); outline-offset: 3px; }
 .wn-card [hidden] { display: none; }
+/* Permanent «Novedades» card on Mi Tapomo: the dialog's list, folded history below. */
+.news-ver { margin: 0; color: var(--muted); font-size: .85rem; font-weight: 700; }
+.news .wn-list { margin-top: 10px; }
+.news-old { margin-top: 16px; padding-top: 10px; border-top: 1px solid var(--line); }
+.news summary { cursor: pointer; font-weight: 700; color: var(--muted); padding: 4px 0; }
+.news summary:hover { color: var(--ink); }
+.news-old details { margin: 4px 0 0 12px; }
+.news-old .wn-list { margin: 6px 0 8px; }
