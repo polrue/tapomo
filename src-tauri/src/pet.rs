@@ -374,6 +374,19 @@ pub fn pet_open_main(app: AppHandle) {
     crate::show_main(&app);
 }
 
+/// Click on the «Mira las novedades» bubble: open the main window and show its «Novedades» card again.
+#[tauri::command]
+pub fn pet_open_news(app: AppHandle) {
+    crate::show_main(&app);
+    let _ = app.emit_to("main", "tapomo://whats-new", app.package_info().version.to_string());
+}
+
+/// The main window asks the pet for a short thank-you bubble (e.g. after «Sí, ábreme con Windows»).
+#[tauri::command]
+pub fn pet_thanks(app: AppHandle) {
+    let _ = app.emit_to(LABEL, "tapomo://pet-thanks", ());
+}
+
 /// How many times the hover hint has been shown; it is shown the first 3 times only.
 const HINT_TIMES: u32 = 3;
 

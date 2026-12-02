@@ -137,11 +137,22 @@ const WhatsNew = (() => {
     } catch (_) { pending = v; }
   }
 
+  /** Forced open (the pet's bubble): the card for `version` even if already seen; the newest one if it has no entry. */
+  async function openNow(version) {
+    if (open) return;
+    const v = NOTES[version] ? version : Object.keys(NOTES).pop();
+    try {
+      const { level } = await invoke('get_xp');
+      Wardrobe.grandfather(level);
+      if (!open) await show(v, level);
+    } catch (_) { /* the card is a courtesy: nothing to recover */ }
+  }
+
   /** Startup: asks Rust whether this run is the first after an update. */
   async function init() {
     try { pending = await invoke('whats_new_pending'); } catch (_) { pending = null; }
     return maybeShow();
   }
 
-  return { init, maybeShow, isOpen };
+  return { init, maybeShow, isOpen, isPending: () => !!pending, open: openNow, renderCard };
 })();

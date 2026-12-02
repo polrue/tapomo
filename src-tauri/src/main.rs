@@ -131,6 +131,7 @@ fn main() {
             pet::pet_drag_move,
             pet::pet_drag_end,
             pet::pet_open_main,
+            pet::pet_open_news,
             pet::pet_hint,
             pet::pet_update_moment,
             pet::whats_new_pending,

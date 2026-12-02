@@ -528,6 +528,13 @@ function reportHit() {
   const pad = 4;
   const lift = 5; // room for the hover lift
   hitRect = { x: r.left + 30 * s - pad, y: r.top + 40 * s - pad - lift, w: 100 * s + pad * 2, h: 98 * s + pad * 2 + lift };
+  if (updateNotice) {
+    // The «Mira las novedades» bubble is clickable too: report the box around the bubble and the body.
+    const b = $('bubble').getBoundingClientRect();
+    const x = Math.min(hitRect.x, b.left);
+    const y = Math.min(hitRect.y, b.top);
+    hitRect = { x, y, w: Math.max(hitRect.x + hitRect.w, b.right) - x, h: Math.max(hitRect.y + hitRect.h, b.bottom) - y };
+  }
   lastDpr = window.devicePixelRatio || 1;
   invoke('pet_set_hit', { ...hitRect, dpr: lastDpr }).catch(console.error);
 }
@@ -630,9 +637,9 @@ function bindDrag() {
       if (PetUpdate.waiting) {
         PetUpdate.hit('click');
       } else if (updateNotice) {
-        // The «¡Me he actualizado!» bubble is showing: a click on Tapomo opens the news.
+        // The «¡Me he actualizado!» bubble is showing: a click on it or on Tapomo opens the news.
         dismissUpdate();
-        invoke('pet_open_main').catch(console.error);
+        invoke('pet_open_news').catch(console.error);
       } else if (clickTimer) {
         clearTimeout(clickTimer);
         clickTimer = null;
@@ -731,6 +738,7 @@ function dismissUpdate() {
   clearTimeout(updateTimer);
   $('bubble').hidden = true;
   $('bubble').classList.remove('up-hi');
+  reportHit(); // back to the body rectangle
 }
 
 function playUpdate() {
@@ -754,6 +762,8 @@ function playUpdate() {
       el.style.animation = '';
       updateNotice = true;
       updateTimer = setTimeout(dismissUpdate, UPDATE_BUBBLE_MS);
+      reportHit();
+      setTimeout(reportHit, 300); // again once the pop-in animation has settled
     },
   });
 }

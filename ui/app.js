@@ -978,6 +978,8 @@ async function bindEvents() {
   await listen('tapomo://shortcut-learnt', () => Album.onUsed());
   // The pet's menu asks the window to scroll to a card (e.g. «Ligas con amigos» -> the league card on «Hoy»).
   await listen('tapomo://goto', (e) => { if (typeof e.payload === 'string' && document.getElementById(e.payload)) SectionNav.jump(e.payload); });
+  // A click on the pet's «Mira las novedades» bubble: the «Novedades» card, even if it was already seen.
+  await listen('tapomo://whats-new', (e) => WhatsNew.open(e.payload));
   await listen('tapomo://settings', async () => {
     settings = await invoke('get_settings');
     renderSettings();
