@@ -74,3 +74,25 @@ svg[data-zone="fire"] .rw-prop-blur, svg[data-zone="beating"] .rw-prop-blur, svg
 /* Hairstyles: in Supermochi the golden flame-hair (mascot.js, setSuperHair) replaces the worn hairstyle. */
 .rw-hair { transition: opacity calc(200ms / var(--speed, 1)) ease; }
 svg[data-zone="super"] .rw-hair { opacity: 0; }
+/* Christmas 2026 (event items, ported from the lab's «Navidad» study): twinkling bulbs, glowing red nose in a
+   streak, swinging mistletoe, falling snow. All stop while asleep and under reduced motion. */
+.rw-xm-swing, .rw-xm-star { transform-box: view-box; }
+.rw-xm-bulb { animation: rw-xm-tw calc(1.8s / var(--speed, 1)) ease-in-out infinite; animation-delay: calc(var(--dl, 0s) / var(--speed, 1)); }
+.rw-xm-bulb .rw-xm-halo { opacity: .25; }
+@keyframes rw-xm-tw { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+.mascot[data-zone="fire"] .rw-xm-bulb, .mascot[data-zone="beating"] .rw-xm-bulb, .mascot[data-zone="super"] .rw-xm-bulb { animation-duration: calc(.5s / var(--speed, 1)); }
+.mascot.sleeping .rw-xm-bulb { animation: none; opacity: .55; }
+.rw-xm-star { transform-origin: 80px 2px; animation: rw-xm-star calc(2.6s / var(--speed, 1)) ease-in-out infinite; }
+@keyframes rw-xm-star { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.1) rotate(8deg); } }
+.mascot[data-zone="fire"] .rw-xm-glow, .mascot[data-zone="beating"] .rw-xm-glow, .mascot[data-zone="super"] .rw-xm-glow { animation: rw-xm-glow calc(.9s / var(--speed, 1)) ease-in-out infinite; }
+@keyframes rw-xm-glow { 0%, 100% { opacity: .15; } 50% { opacity: .6; } }
+.rw-xm-swing { transform-origin: 80px -20px; animation: rw-xm-swing calc(3.2s / var(--speed, 1)) ease-in-out infinite; }
+@keyframes rw-xm-swing { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+.rw-xm-flake { animation: rw-xm-fall calc(6s / var(--speed, 1)) linear infinite; animation-delay: calc(var(--dl, 0s) / var(--speed, 1)); }
+@keyframes rw-xm-fall { 0% { transform: translate(0, -14px); opacity: 0; } 10% { opacity: 1; } 50% { transform: translate(var(--dx, 0), 80px); } 90% { opacity: 1; } 100% { transform: translate(0, 170px); opacity: 0; } }
+.mascot.sleeping .rw-xm-star, .mascot.sleeping .rw-xm-swing, .mascot.sleeping .rw-xm-glow { animation: none; }
+.mascot.sleeping .rw-xm-flake { animation: none; transform: translateY(var(--y0, 40px)); }
+@media (prefers-reduced-motion: reduce) {
+  .rw-xm-bulb, .rw-xm-star, .rw-xm-swing, .mascot .rw-xm-glow { animation: none !important; }
+  .rw-xm-flake { animation: none !important; transform: translateY(var(--y0, 40px)); }
+}

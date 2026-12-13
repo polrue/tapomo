@@ -5,7 +5,7 @@
 // mochi, never its shape or face. Styles live in wardrobe.css. Load after mascot.js.
 //
 // API: Wardrobe.ITEMS, REWARD_LEVELS, itemsAt, unlocked, nextReward, clashes, wear, set, get,
-//      decorate, preview, setSupporter, grandfather, newRewardsFor, newRewardsSeen, markNewRewardsSeen. Display names are NOT here: the app uses the i18n keys `item.<id>`.
+//      decorate, preview, setSupporter, setEventYears, eventItems (event-only items, see «Christmas»), grandfather, newRewardsFor, newRewardsSeen, markNewRewardsSeen. Display names are NOT here: the app uses the i18n keys `item.<id>`.
 (() => {
   'use strict';
   if (window.Wardrobe) return;
@@ -599,6 +599,152 @@
       </g>` },
   };
 
+  // ------------------------------------------------------------------ Christmas 2026 (event-only items)
+  // Ported from the lab's «Navidad» study (lab/navidad.js). Same drawing in subtle and bold. They are not level
+  // rewards: ITEMS marks them `event: { id, year }` and unlocked() lists them only once setEventYears() says
+  // the user owns that year. A costume may carry a `tex` layer (clipped to the body, under the face).
+  const xmFlake = (x, y, s = 1, col = '#ffffff') => `<g transform="translate(${x} ${y}) scale(${s})" stroke="${col}" stroke-width="1.5" stroke-linecap="round">
+      <path d="M0 -5 V5 M-4.3 -2.5 L4.3 2.5 M-4.3 2.5 L4.3 -2.5"/><path d="M-1.4 -3.8 L0 -2.6 L1.4 -3.8 M-1.4 3.8 L0 2.6 L1.4 3.8" fill="none"/></g>`;
+  const xmBell = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round">
+      <path d="M-6 3 Q-6 -6 0 -6 Q6 -6 6 3 L7.5 5 L-7.5 5 Z" fill="#ffcc4d"/><circle cx="0" cy="6.5" r="2" fill="#d9a21f"/>
+      <path d="M-3.4 -2 Q-2.6 -4.4 -.4 -4.6" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity=".85"/></g>`;
+  const xmStar = (x, y, r, fill, sw = 1.8) => {
+    let d = '';
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      const rr = i % 2 ? r * 0.48 : r;
+      d += `${i ? 'L' : 'M'}${(x + Math.cos(a) * rr).toFixed(2)} ${(y + Math.sin(a) * rr).toFixed(2)} `;
+    }
+    return `<path d="${d}Z" fill="${fill}" stroke="${INK}" stroke-width="${sw}" stroke-linejoin="round"/>`;
+  };
+  const xmBall = (x, y, r, fill) => `<g><circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${INK}" stroke-width="1.8"/><circle cx="${x - r * 0.35}" cy="${y - r * 0.35}" r="${(r * 0.3).toFixed(2)}" fill="#fff" opacity=".85"/></g>`;
+  const santaHat = () => `<g stroke-linejoin="round">
+      <path d="M40 50 C37 22 58 8 82 8 C106 8 124 20 133 41 L138 50 C130 44 122 45 117 50 Z" fill="#e0434f" stroke="${INK}" stroke-width="2.4"/>
+      <path d="M86 12 C104 14 118 24 126 38" fill="none" stroke="#b8323e" stroke-width="2" stroke-linecap="round"/>
+      <path d="M50 30 Q56 19 68 15" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".55"/>
+      <path d="M31 53 Q31 44 40 44 L120 44 Q129 44 129 53 Q129 61 120 61 L40 61 Q31 61 31 53 Z" fill="#fffaf4" stroke="${INK}" stroke-width="2.4"/>
+      <path d="M41 50 q3 -3 6 0 M58 52 q3 -3 6 0 M76 50 q3 -3 6 0 M94 52 q3 -3 6 0 M111 50 q3 -3 6 0" fill="none" stroke="#e3dbe8" stroke-width="1.6" stroke-linecap="round"/>
+      <circle cx="139" cy="52" r="8.5" fill="#fffaf4" stroke="${INK}" stroke-width="2.2"/>
+      <path d="M135 49 Q137 46.5 140 46.5" fill="none" stroke="#e3dbe8" stroke-width="1.6" stroke-linecap="round"/>
+    </g>`;
+  const antlers = `<g stroke-linejoin="round" stroke-linecap="round">
+      <path d="M58 40 C54 30 50 22 44 14 M50 25 C44 24 38 20 34 14 M47 19 C47 12 49 7 52 3" fill="none" stroke="${INK}" stroke-width="7.4"/>
+      <path d="M58 40 C54 30 50 22 44 14 M50 25 C44 24 38 20 34 14 M47 19 C47 12 49 7 52 3" fill="none" stroke="#b07a4a" stroke-width="3.6"/>
+      <path d="M102 40 C106 30 110 22 116 14 M110 25 C116 24 122 20 126 14 M113 19 C113 12 111 7 108 3" fill="none" stroke="${INK}" stroke-width="7.4"/>
+      <path d="M102 40 C106 30 110 22 116 14 M110 25 C116 24 122 20 126 14 M113 19 C113 12 111 7 108 3" fill="none" stroke="#b07a4a" stroke-width="3.6"/>
+      <path d="M38 49 Q24 44 18 50 Q26 58 40 56 Z" fill="#9a6338" stroke="${INK}" stroke-width="2.2"/><path d="M36 51 Q28 49 24 51" fill="none" stroke="#e8b48a" stroke-width="1.8"/>
+      <path d="M122 49 Q136 44 142 50 Q134 58 120 56 Z" fill="#9a6338" stroke="${INK}" stroke-width="2.2"/><path d="M124 51 Q132 49 136 51" fill="none" stroke="#e8b48a" stroke-width="1.8"/>
+    </g>`;
+  const rednose = `<g><circle class="rw-xm-glow" cx="80" cy="94" r="10" fill="#ff5a6a" opacity="0"/>
+      <ellipse cx="80" cy="94" rx="6.2" ry="5.4" fill="#e8334a" stroke="${INK}" stroke-width="2"/><ellipse cx="78" cy="92" rx="1.8" ry="1.3" fill="#fff" opacity=".9"/></g>`;
+  const caneScarf = (a, b) => `<g stroke-linejoin="round">
+      <defs><pattern id="rw-xm-cane-ID" patternUnits="userSpaceOnUse" width="9" height="9" patternTransform="rotate(40)"><rect width="9" height="9" fill="${b}"/><rect width="4.5" height="9" fill="${a}"/></pattern></defs>
+      <path d="M112 124 L123 121 L133 151 L120 155 Z" fill="url(#rw-xm-cane-ID)" stroke="${INK}" stroke-width="2.4"/>
+      <path d="M121 156 v5 M124.5 155 v5 M128 154 v5 M131.5 152.8 v5" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M98 125 L111 126 L115 158 L100 158.5 Z" fill="url(#rw-xm-cane-ID)" stroke="${INK}" stroke-width="2.4"/>
+      <path d="M101.5 159 v5 M105.5 159 v5.4 M109.5 159 v5.4 M113.5 159 v5" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M26 110 Q80 124 134 110 L135.6 127 Q80 143 24.4 127 Z" fill="url(#rw-xm-cane-ID)" stroke="${INK}" stroke-width="2.4"/>
+      <path d="M30 115 Q80 128 130 115" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".45"/>
+    </g>`;
+  // String of lights: a wire sagging across the body and bulbs that twinkle (.rw-xm-bulb, delay per bulb).
+  const xmLights = (cols, wire = '#3d6b3f') => {
+    let bulbs = '';
+    for (let i = 0; i <= 8; i++) {
+      const x = 28 + (i / 8) * 104;
+      const y = 106 + Math.sin((i / 8) * Math.PI) * 24;
+      const c = cols[i % cols.length];
+      const ang = Math.cos((i / 8) * Math.PI) * -22;
+      bulbs += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${ang.toFixed(1)})">
+          <rect x="-2.6" y="0" width="5.2" height="4" rx="1" fill="#5a6070" stroke="${INK}" stroke-width="1.3"/>
+          <g class="rw-xm-bulb" style="--dl:${((i * 0.37) % 1.3).toFixed(2)}s"><circle class="rw-xm-halo" cx="0" cy="9.5" r="8" fill="${c}" opacity=".35"/>
+          <path d="M0 3.6 C4.6 5 5.2 11 0 14.6 C-5.2 11 -4.6 5 0 3.6 Z" fill="${c}" stroke="${INK}" stroke-width="1.5"/>
+          <path d="M-1.6 7 Q-1.4 5.6 0 5.2" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" opacity=".85"/></g>
+        </g>`;
+    }
+    return `<g><path d="M24 103 Q80 150 136 103" fill="none" stroke="${INK}" stroke-width="3.4" stroke-linecap="round"/>
+      <path d="M24 103 Q80 150 136 103" fill="none" stroke="${wire}" stroke-width="1.6" stroke-linecap="round"/>${bulbs}</g>`;
+  };
+  const xmTreeLights = (pts) => pts.map(([x, y, c], i) => `<g class="rw-xm-bulb" style="--dl:${((i * 0.41) % 1.4).toFixed(2)}s"><circle class="rw-xm-halo" cx="${x}" cy="${y}" r="5.6" fill="${c}" opacity=".4"/><circle cx="${x}" cy="${y}" r="2.6" fill="${c}" stroke="${INK}" stroke-width="1.2"/></g>`).join('');
+  const muffs = (band, fur) => {
+    const puff = (cx) => {
+      let s = '';
+      for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; s += `<circle cx="${(cx + Math.cos(a) * 11).toFixed(1)}" cy="${(84 + Math.sin(a) * 13).toFixed(1)}" r="5" fill="${fur}" stroke="${INK}" stroke-width="1.8"/>`; }
+      return s + `<ellipse cx="${cx}" cy="84" rx="12" ry="14" fill="${fur}"/><path d="M${cx - 5} 77 Q${cx - 3} 74 ${cx + 1} 74" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".8"/>`;
+    };
+    return `<g stroke-linejoin="round">
+      <path d="M26 78 Q24 26 80 26 Q136 26 134 78" fill="none" stroke="${INK}" stroke-width="8" stroke-linecap="round"/>
+      <path d="M26 78 Q24 26 80 26 Q136 26 134 78" fill="none" stroke="${band}" stroke-width="4" stroke-linecap="round"/>
+      ${puff(22)}${puff(138)}</g>`;
+  };
+  const mistletoe = `<g class="rw-xm-swing">
+      <path d="M80 -20 V6" stroke="#e0434f" stroke-width="2" stroke-linecap="round"/>
+      <g stroke="${INK}" stroke-width="1.8" stroke-linejoin="round">
+        <path d="M80 8 C70 4 62 8 58 16 C68 18 76 14 80 8 Z" fill="#7cc47f"/><path d="M80 8 C90 4 98 8 102 16 C92 18 84 14 80 8 Z" fill="#5fae6a"/>
+        <path d="M80 8 C76 14 76 22 80 28 C84 22 84 14 80 8 Z" fill="#6cbf74"/>
+        <circle cx="76" cy="10" r="3" fill="#fffaf4"/><circle cx="84" cy="10" r="3" fill="#fffaf4"/><circle cx="80" cy="13.5" r="3" fill="#fffaf4"/>
+      </g>
+      <path d="M80 4 C74 -2 70 2 72 5 C74 7 78 6 80 4 C82 6 86 7 88 5 C90 2 86 -2 80 4 Z" fill="#e0434f" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M80 4 L76 12 M80 4 L84 12" stroke="#e0434f" stroke-width="2.2" stroke-linecap="round"/>
+    </g>`;
+  const xmSnow = (n) => {
+    let s = '';
+    for (let i = 0; i < n; i++) {
+      const x = i % 2 ? 4 + ((i * 7) % 24) : 132 + ((i * 11) % 24); // falls beside Tapomo, never over the face
+      const y = -10 + ((i * 53) % 150);
+      const k = 0.55 + ((i * 7) % 5) * 0.12;
+      s += `<g class="rw-xm-flake" style="--dl:${(-(i * 0.73) % 5).toFixed(2)}s;--dx:${i % 2 ? 6 : -6}px;--y0:${y}px"><g transform="translate(${x} 0)">${i % 3 ? `<circle r="${(1.6 * k + 0.6).toFixed(2)}" fill="#fff" stroke="#9fb6cf" stroke-width=".7"/>` : xmFlake(0, 0, k, '#cfe3f7')}</g></g>`;
+    }
+    return s;
+  };
+  const xmSkin = (fill, extra = '') => `<rect x="30" y="40" width="100" height="98" fill="${fill}"/>${extra}<rect x="40" y="46" width="80" height="72" rx="22" fill="#fff" opacity=".18"/>`;
+  const reindeerSkin = xmSkin('#b07a4a', `<ellipse cx="80" cy="92" rx="40" ry="32" fill="#e6c39a"/><g fill="#8a5a32" opacity=".35"><circle cx="40" cy="60" r="2"/><circle cx="122" cy="62" r="2.4"/><circle cx="38" cy="118" r="1.8"/><circle cx="124" cy="116" r="2.2"/></g>`);
+  const logSkin = xmSkin('#a8693f', `
+      <g fill="none" stroke="#7e4a28" stroke-width="2" stroke-linecap="round"><path d="M36 50 Q34 70 36 90 M40 100 Q38 116 42 132 M124 48 Q126 66 123 82 M120 96 Q123 112 119 130"/>
+      <path d="M33 66 q4 2 6 0 M126 108 q-4 2 -6 0" stroke-width="1.6"/></g>
+      <ellipse cx="117" cy="56" rx="5" ry="3.6" fill="#d9a06a" stroke="#7e4a28" stroke-width="1.4"/><ellipse cx="117" cy="56" rx="2.2" ry="1.4" fill="none" stroke="#7e4a28" stroke-width="1"/>`);
+  const xmasTree = () => {
+    const tiers = 'M80 2 L138 58 L124 56 L146 96 L132 94 L152 142 L8 142 L28 94 L14 96 L36 56 L22 58 Z';
+    return `<g stroke-linejoin="round">
+      <rect x="70" y="140" width="20" height="14" rx="3" fill="#9a6338" stroke="${INK}" stroke-width="2.2"/>
+      <path fill-rule="evenodd" d="${tiers} M118 88 A38 31 0 1 0 42 88 A38 31 0 1 0 118 88 Z" fill="#3fa84a" stroke="${INK}" stroke-width="2.4"/>
+      <path d="M62 28 L56 36 M98 28 L104 36 M38 66 L30 78 M122 66 L130 78 M28 112 L20 126 M132 112 L140 126" stroke="#2f8a3a" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M44 124 Q80 132 116 124" fill="none" stroke="#ffcc4d" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="1 5"/>
+      <g fill="#fffaf4" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round">
+        <path d="M66 16 L80 2 L94 16 Q88 20 84 16 Q80 22 76 16 Q72 20 66 16 Z"/>
+        <path d="M22 58 L36 56 Q40 62 46 58 Q50 63 54 58 L44 50 Z M138 58 L124 56 Q120 62 114 58 Q110 63 106 58 L116 50 Z"/>
+        <path d="M14 96 L28 94 Q32 100 38 96 Q42 101 46 96 L34 89 Z M146 96 L132 94 Q128 100 122 96 Q118 101 114 96 L126 89 Z"/>
+        <path d="M8 142 L152 142 L150 136 Q140 140 132 136 Q122 141 112 136 Q100 141 90 136 Q80 141 70 136 Q60 141 48 136 Q38 141 28 136 Q20 140 10 136 Z"/></g>
+      ${xmBall(60, 42, 4.4, '#e0434f')}${xmBall(104, 44, 4, '#5aa9f0')}${xmBall(34, 104, 4.6, '#ffcc4d')}${xmBall(128, 106, 4.6, '#e0434f')}${xmBall(24, 134, 4.4, '#c58cff')}${xmBall(136, 134, 4.4, '#5aa9f0')}${xmBall(66, 132, 4, '#ffcc4d')}${xmBall(96, 133, 4, '#ff7aa8')}
+      ${xmTreeLights([[80, 24, '#ffcc4d'], [70, 50, '#ff4f62'], [92, 52, '#4fbf5f'], [126, 82, '#ffcc4d'], [34, 80, '#5aa9f0'], [48, 136, '#ff4f62'], [114, 136, '#4fbf5f'], [80, 138, '#ffcc4d']])}
+      <g class="rw-xm-star">${xmStar(80, 2, 11, '#ffcc4d', 2.2)}<path d="M76 -2 Q77 -5 80 -5.6" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></g>
+    </g>`;
+  };
+  const XMAS_ART = {
+    arbolnevado: { front: xmasTree() },
+    tio: { tex: logSkin, front: `<g stroke-linejoin="round">
+      <path d="M24 116 Q80 106 136 116 L140 142 Q110 150 80 146 Q50 150 20 142 Z" fill="#e0434f" stroke="${INK}" stroke-width="2.4"/>
+      <path d="M28 122 Q80 113 132 122" fill="none" stroke="#fffaf4" stroke-width="2.4" stroke-dasharray="5 4" stroke-linecap="round"/>
+      <path d="M60 112 Q62 128 58 146 M102 112 Q98 128 104 146" fill="none" stroke="#b8323e" stroke-width="2" stroke-linecap="round"/>
+      <path d="M42 50 C40 30 54 18 76 16 C98 14 116 22 124 34 C130 42 136 52 134 62 C126 56 120 52 118 50 Z" fill="#e0434f" stroke="${INK}" stroke-width="2.4"/>
+      <path d="M84 20 C104 20 118 30 126 44" fill="none" stroke="#b8323e" stroke-width="2" stroke-linecap="round"/>
+      <path d="M38 48 Q80 40 122 48 L122 58 Q80 50 38 58 Z" fill="#6b3a7a" stroke="${INK}" stroke-width="2.2"/>
+      <path d="M52 30 Q58 22 68 19" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".5"/>
+    </g>` },
+    reno: { tex: reindeerSkin, front: `${antlers}${rednose}
+      <path d="M28 120 Q80 134 132 120 L132.6 127 Q80 141 27.4 127 Z" fill="#e0434f" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>${xmBell(80, 133, 1.15)}` },
+    gorronoel: { front: santaHat() },
+    diademareno: { front: `${antlers}${rednose}` },
+    bufandacaramelo: { front: caneScarf('#e0434f', '#fffaf4') },
+    lucecitas: { front: xmLights(['#ff4f62', '#ffcc4d', '#4fbf5f', '#5aa9f0', '#c58cff']) },
+    orejerasblancas: { front: muffs('#e0434f', '#fffaf4') },
+    orejerasrosas: { front: muffs('#fffaf4', '#ffc2d6') },
+    muerdago: { front: mistletoe },
+    nevada: { front: xmSnow(16) },
+  };
+  Object.assign(PROP_ART, XMAS_ART);
+  const XMAS_IDS = Object.keys(XMAS_ART);
+  const XMAS_EVENT = { id: 'navidad', year: 2026 };
+
   // ------------------------------------------------------------------ catalogue
   const ACC_IDS = ['lacito', 'gafas', 'bufanda', 'auris', 'gorrito', 'pajarita', 'capa', 'chef', 'flores', 'aureola'];
   // Base colours (cielo … caramelo): free from level 1, like clasico; not level rewards.
@@ -632,19 +778,20 @@
     lacito: 'cute', bigote: 'broma', gafas: 'cute', gafassol: 'canero', fresa: 'cute', cejas: 'broma', bufanda: 'cute', gorra: 'canero',
     auris: 'cute', gamer: 'canero', matcha: 'cute', parche: 'broma', gorrito: 'cute', ninja: 'canero', pajarita: 'cute', barba: 'broma', hipster: 'broma',
     mango: 'cute', pesa: 'fuerza', capa: 'cute', superheroe: 'disfraz', rockero: 'broma', chef: 'cute', vikingo: 'canero', arandano: 'cute',
-    musculitos: 'fuerza', flores: 'cute', dino: 'disfraz', sesamo: 'cute', cicatriz: 'canero', aureola: 'cute', astronauta: 'disfraz',
+    musculitos: 'fuerza', flores: 'cute', dino: 'disfraz', sesamo: 'cute',
+    arbolnevado: 'disfraz', tio: 'disfraz', reno: 'disfraz', gorronoel: 'cute', diademareno: 'cute', bufandacaramelo: 'cute', lucecitas: 'cute', orejerasblancas: 'cute', orejerasrosas: 'cute', muerdago: 'cute', nevada: 'cute', cicatriz: 'canero', aureola: 'cute', astronauta: 'disfraz',
     tirita: 'cute', pecas: 'cute', helice: 'cute', tiritaestrellas: 'cute', helicementa: 'cute',
     dorado: 'cute', clasico: 'cute', cielo: 'cute', menta: 'cute', lila: 'cute', nube: 'cute', vainilla: 'cute', caramelo: 'cute', mecenas: 'cute', flequillo: 'cute', tupe: 'canero', melenita: 'cute',
   };
   // Where Tapomo's head item ends, per style: how far the record crown and the halo rise above it.
   const LIFT_SUBTLE = { lacito: 0, gorrito: 26, chef: 40, flores: 5 };
-  const LIFT_BOLD = { helice: 40, helicementa: 40, lacito: 0, gorrito: 44, chef: 58, flores: 10, gorra: 8, ninja: 0, vikingo: 40, astronauta: 32, dino: 18 };
+  const LIFT_BOLD = { helice: 40, helicementa: 40, lacito: 0, gorrito: 44, chef: 58, flores: 10, gorra: 8, ninja: 0, vikingo: 40, astronauta: 32, dino: 18, arbolnevado: 30, tio: 22, reno: 18, gorronoel: 26, diademareno: 18 };
   // Hair is not a head item (a bow or flowers can sit on it), so it lifts the crown on its own.
   const LIFT_HAIR = { flequillo: 5, tupe: 20, melenita: 5 };
 
   // Sleeping "z z z": how far they rise so they start above what is worn on the head (measured where
   // the z's are drawn, right of the head). Style-dependent items have a subtle value too.
-  const ZZZ_LIFT = { helice: 24, helicementa: 24, lacito: 15, gorrito: 32, chef: 50, flores: 9, gorra: 22, vikingo: 27, flequillo: 10, tupe: 41, melenita: 7, auris: 24, gamer: 24, dino: 24, astronauta: 25 };
+  const ZZZ_LIFT = { helice: 24, helicementa: 24, lacito: 15, gorrito: 32, chef: 50, flores: 9, gorra: 22, vikingo: 27, flequillo: 10, tupe: 41, melenita: 7, auris: 24, gamer: 24, dino: 24, astronauta: 25, arbolnevado: 28, tio: 22, reno: 18, gorronoel: 30, diademareno: 18 };
   const ZZZ_LIFT_SUBTLE = { lacito: 7, gorrito: 23, flores: 4 };
   // ------------------------------------------------------------------ style rule
   // Only these change between "subtle" and "bold"; every other item always uses the bold drawing.
@@ -699,6 +846,19 @@
     flequillo: { slots: ['pelo'] },
     tupe: { slots: ['pelo'] },
     melenita: { slots: ['pelo'] },
+    // Christmas 2026 (event-only). Costumes behave like the dino; scarf and lights share the neck (and, as in the lab,
+    // take off the shirts that sit there); the aura slot is the halo's, so the mistletoe and the snow replace it.
+    arbolnevado: { slots: ['cuerpo', 'cabeza'], disfraz: true },
+    tio: { slots: ['cuerpo', 'cabeza'], disfraz: true },
+    reno: { slots: ['cuerpo', 'cabeza'], disfraz: true },
+    gorronoel: { slots: ['cabeza'], excluye: ['slot:frente', 'slot:pelo'] },
+    diademareno: { slots: ['cabeza'], excluye: ['slot:frente', 'slot:pelo'] },
+    bufandacaramelo: { slots: ['cuello'], excluye: ['slot:torso'] },
+    lucecitas: { slots: ['cuello'], excluye: ['slot:torso'] },
+    orejerasblancas: { slots: ['orejas'] },
+    orejerasrosas: { slots: ['orejas'] },
+    muerdago: { slots: ['aura'] },
+    nevada: { slots: ['aura'] },
   };
   const HAIR_IDS = Object.keys(HAIR_ART);
   // The scar's own exclusions depend on where it sits. Only 'mejilla' is used for now.
@@ -720,6 +880,9 @@
   // Thank-you skin for supporters: not a level reward (never in PACKS / REWARD_LEVELS / itemsAt);
   // unlocked() only lists it after setSupporter(true).
   ITEMS.push({ id: 'mecenas', kind: 'skin', level: 0, supporter: true, theme: THEME.mecenas, slots: [] });
+  // Event-only accessories: level 0 and never in PACKS / REWARD_LEVELS / itemsAt / grandfather. unlocked() lists
+  // one only when the user owns that event year (setEventYears).
+  for (const id of XMAS_IDS) ITEMS.push({ id, kind: 'acc', level: 0, event: XMAS_EVENT, theme: THEME[id], slots: slotsOf(id).slice() });
   const BY_ID = Object.fromEntries(ITEMS.map((i) => [i.id, i]));
   const REWARD_LEVELS = PACKS.map((p) => p[0]);
   const isAcc = (id) => typeof id === 'string' && BY_ID[id] !== undefined && BY_ID[id].kind === 'acc';
@@ -728,6 +891,14 @@
   let supporter = false;
   /** Marks this user as a supporter (unlocks the mecenas skin in unlocked()). */
   const setSupporter = (on) => { supporter = !!on; return supporter; };
+
+  // Years owned per event: { navidad: Set(2026) }. Filled by the app (the event logic lives elsewhere).
+  const eventYears = {};
+  /** Sets the owned years of an event, e.g. setEventYears('navidad', [2026]). Returns the stored list. */
+  const setEventYears = (id, years) => { eventYears[id] = new Set((Array.isArray(years) ? years : []).map(Number).filter(Number.isFinite)); return [...eventYears[id]]; };
+  const eventOwned = (ev) => !!eventYears[ev.id] && eventYears[ev.id].has(ev.year);
+  /** The items of an event (owned or not), e.g. for the locked preview. */
+  const eventItems = (id) => ITEMS.filter((i) => i.event && i.event.id === id);
 
   // Ids the old (0.7.x) table had already unlocked for this user. Taken once, the first time the real level
   // is known, then stored for good (localStorage: the settings live in Rust and need no new field for this).
@@ -753,8 +924,8 @@
   const newRewardsFor = (level) => NEW_IN_1_1.filter((id) => BY_ID[id] && BY_ID[id].level <= level);
   const newRewardsSeen = () => { try { return localStorage.getItem(NEW_SEEN_KEY) === '1'; } catch (_) { return true; } }; // no storage: never nag
   const markNewRewardsSeen = () => { try { localStorage.setItem(NEW_SEEN_KEY, '1'); } catch (_) { /* then it is simply not shown */ } };
-  const itemsAt = (level) => ITEMS.filter((i) => i.level === level && !i.base && !i.supporter && !legacy.has(i.id)).map((i) => i.id);
-  const unlocked = (level) => ITEMS.filter((i) => (i.supporter ? supporter : i.level <= level || legacy.has(i.id))).map((i) => i.id);
+  const itemsAt = (level) => ITEMS.filter((i) => i.level === level && !i.base && !i.supporter && !i.event && !legacy.has(i.id)).map((i) => i.id);
+  const unlocked = (level) => ITEMS.filter((i) => (i.supporter ? supporter : i.event ? eventOwned(i.event) : i.level <= level || legacy.has(i.id))).map((i) => i.id);
   function nextReward(level) {
     const lv = REWARD_LEVELS.find((l) => l > level && itemsAt(l).length);
     return lv === undefined ? null : { level: lv, ids: itemsAt(lv) };
@@ -854,7 +1025,8 @@
 
   // Drawing order, back to front: neck, face, hair (over the glasses' arms), hats, brows (over brims), ears, helmet, halo.
   const FRONT_ORDER = ['capa', 'superheroe', 'rockero', 'musculitos', 'pesa', 'pecas', 'tirita', 'tiritaestrellas', 'cicatriz', 'barba', 'hipster', 'bufanda', 'pajarita', 'bigote', 'gafas', 'gafassol', 'parche',
-    ...HAIR_IDS, 'lacito', 'gorrito', 'helice', 'helicementa', 'chef', 'flores', 'gorra', 'ninja', 'vikingo', 'dino', 'cejas', 'auris', 'gamer', 'astronauta', 'aureola'];
+    ...HAIR_IDS, 'lacito', 'gorrito', 'helice', 'helicementa', 'chef', 'flores', 'gorra', 'ninja', 'vikingo', 'dino', 'cejas', 'auris', 'gamer', 'astronauta',
+    'arbolnevado', 'tio', 'reno', 'bufandacaramelo', 'lucecitas', 'orejerasblancas', 'orejerasrosas', 'gorronoel', 'diademareno', 'muerdago', 'nevada', 'aureola'];
 
   function paint(svg, look, animateNew = true, fresh = null) {
     const rw = svg.__rw;
@@ -883,7 +1055,9 @@
     const bodyFill = skin.base === 'gold' ? `url(#rw-gold-${rw.id})` : costume ? `url(#rw-straw-${rw.id})` : skin.base;
     rw.base.setAttribute('fill', bodyFill);
     rw.hi.setAttribute('opacity', String(costume ? 0.22 : skin.hi));
-    rw.tex.innerHTML = (costume ? FRESA_BOLD_TEX : TEX[look.skin] || '').replaceAll('-ID)', `-${rw.id})`);
+    // A costume with its own skin (reno, tio) paints it over the chosen skin, still under the face.
+    const costumeTex = look.acc.map((k) => (PROP_ART[k] && PROP_ART[k].tex) || '').join('');
+    rw.tex.innerHTML = (costume ? FRESA_BOLD_TEX : TEX[look.skin] || '').replaceAll('-ID)', `-${rw.id})`) + costumeTex;
     // On the red costume the blush turns light pink so it still shows.
     svg.classList.toggle('rw-straw', costume);
     svg.classList.toggle('rw-has-bb', worn.has('cejas'));
@@ -991,5 +1165,5 @@
   /** A small CSS colour for a hair-colour swatch in the UI (the palette's base fill). */
   const hairSwatch = (c) => hairPal(c).base;
 
-  window.Wardrobe = { HAIR_COLORS, hairSwatch, ITEMS, REWARD_LEVELS, itemsAt, unlocked, nextReward, clashes, wear, set, get, decorate, preview, setSupporter, grandfather, newRewardsFor, newRewardsSeen, markNewRewardsSeen };
+  window.Wardrobe = { HAIR_COLORS, hairSwatch, ITEMS, REWARD_LEVELS, itemsAt, unlocked, nextReward, clashes, wear, set, get, decorate, preview, setSupporter, setEventYears, eventItems, grandfather, newRewardsFor, newRewardsSeen, markNewRewardsSeen };
 })();
