@@ -21,8 +21,16 @@ const WhatsNew = (() => {
   };
   // 1.1.1 only fixes lessons: most users arrive from 1.0.2, so it shows the 1.1.0 card (`texts`: whose keys to use).
   NOTES['1.1.1'] = { ...NOTES['1.1.0'], texts: '1.1.0' };
-  // TODO(1.2.0): add NOTES['1.2.0'] (+ its `wn.1_2_0.*` keys in every locale) once Pol approves the texts; until then
-  // the card on «Mi Tapomo» and the forced dialog fall back to the newest entry that exists.
+  NOTES['1.2.0'] = {
+    hero: ['gorronoel', 'bufandacaramelo'],
+    lines: [
+      { ic: '🎄', key: 'xmas' },
+      { ic: '🥇', key: 'tiers' },
+      { ic: '💾', key: 'backup' },
+      { ic: '🏆', key: 'leagues' },
+      { ic: '📌', key: 'ontop' },
+    ],
+  };
 
   let pending = null; // version waiting for its card
   let open = false;
