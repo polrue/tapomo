@@ -59,6 +59,12 @@ pub fn get_xp(state: State<AppState>) -> CmdResult<crate::xp::XpState> {
     state.with_db(crate::xp::state)
 }
 
+/// The yearly Christmas event: progress, and which years' clothing is owned (unlocks it when due).
+#[tauri::command]
+pub fn get_event(state: State<AppState>) -> CmdResult<crate::event::EventState> {
+    state.with_db(crate::event::state)
+}
+
 /// «Dame otro reto»: swaps today's challenge `id` (once a day). The tracker then settles, so a
 /// replacement that is already done pays at once; returns the new state either way.
 #[tauri::command]

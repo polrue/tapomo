@@ -11,6 +11,7 @@ mod i18n;
 mod keystore;
 mod league;
 mod lessons;
+mod event;
 mod notify;
 mod packaged;
 mod password;
@@ -78,6 +79,7 @@ fn main() {
             commands::get_summary,
             commands::get_daily_goal,
             commands::get_xp,
+            commands::get_event,
             commands::ack_xp,
             commands::swap_challenge,
             commands::extend_challenge,
@@ -132,6 +134,7 @@ fn main() {
             pet::pet_drag_end,
             pet::pet_open_main,
             pet::pet_open_news,
+            pet::pet_open_wardrobe,
             pet::pet_hint,
             pet::pet_update_moment,
             pet::whats_new_pending,

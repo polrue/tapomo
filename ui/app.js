@@ -980,6 +980,7 @@ async function bindEvents() {
   await listen('tapomo://peak-record', (e) => { if (e.payload && e.payload.all_time) blush(); });
   await listen('tapomo://goal', goalReached);
   await listen('tapomo://xp', (e) => Progress.onXp(e.payload).catch(showError));
+  await listen('tapomo://event', () => Progress.refresh().catch(showError));
   await listen('tapomo://shortcut', () => Shortcuts.bump());
   await listen('tapomo://shortcut-learnt', () => Album.onUsed());
   // The pet's menu asks the window to scroll to a card (e.g. «Ligas con amigos» -> the league card on «Hoy»).

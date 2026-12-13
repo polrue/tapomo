@@ -353,3 +353,8 @@
 .news summary:hover { color: var(--ink); }
 .news-old details { margin: 4px 0 0 12px; }
 .news-old .wn-list { margin: 6px 0 8px; }
+
+/* «Reto de Navidad» card (Hoy): same bar as the level card, green once the gift is won. */
+.event h2 { margin: 0 0 4px; }
+.ev-xp { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
+.event.done .lv-bar i { background: #3fa84a; }

@@ -374,6 +374,13 @@ pub fn pet_open_main(app: AppHandle) {
     crate::show_main(&app);
 }
 
+/// Click on the «Mira el armario» bubble: open the main window at the wardrobe.
+#[tauri::command]
+pub fn pet_open_wardrobe(app: AppHandle) {
+    crate::show_main(&app);
+    let _ = app.emit_to("main", "tapomo://goto", "wardrobe");
+}
+
 /// Click on the «Mira las novedades» bubble: open the main window and show its «Novedades» card again.
 #[tauri::command]
 pub fn pet_open_news(app: AppHandle) {

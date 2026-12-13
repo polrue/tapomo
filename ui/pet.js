@@ -448,7 +448,7 @@ function goToSleep() {
 
 /** What Tapomo wears: the saved look, limited to what the current level has unlocked. */
 async function applyLook(settings) {
-  const [xp, supporter] = await Promise.all([invoke('get_xp'), invoke('get_supporter').catch(() => false)]);
+  const [xp, supporter] = await Promise.all([invoke('get_xp'), invoke('get_supporter').catch(() => false), Events.load()]);
   if (Wardrobe.setSupporter) Wardrobe.setSupporter(supporter);
   if (Wardrobe.grandfather) Wardrobe.grandfather(xp.level);
   const open = new Set(Wardrobe.unlocked(xp.level));
@@ -528,8 +528,8 @@ function reportHit() {
   const pad = 4;
   const lift = 5; // room for the hover lift
   hitRect = { x: r.left + 30 * s - pad, y: r.top + 40 * s - pad - lift, w: 100 * s + pad * 2, h: 98 * s + pad * 2 + lift };
-  if (updateNotice) {
-    // The «Mira las novedades» bubble is clickable too: report the box around the bubble and the body.
+  if (updateNotice || eventNotice) {
+    // The «Mira las novedades» / «Mira el armario» bubble is clickable too: report the box around the bubble and the body.
     const b = $('bubble').getBoundingClientRect();
     const x = Math.min(hitRect.x, b.left);
     const y = Math.min(hitRect.y, b.top);
@@ -636,6 +636,9 @@ function bindDrag() {
     } else if (wasClick) {
       if (PetUpdate.waiting) {
         PetUpdate.hit('click');
+      } else if (eventNotice) {
+        dismissEvent();
+        invoke('pet_open_wardrobe').catch(console.error);
       } else if (updateNotice) {
         // The «¡Me he actualizado!» bubble is showing: a click on it or on Tapomo opens the news.
         dismissUpdate();
@@ -720,6 +723,7 @@ function onPetState(p) {
       say('pet.here', 2500);
       Mascot.jump(svg, { big: false });
       PetNotice.maybeSay();
+      setTimeout(() => maybeEventSay().catch(console.error), 4000);
     }, up);
   }, 200);
 }
@@ -768,6 +772,64 @@ function playUpdate() {
   });
 }
 
+// ------------------------------------------------------------------ Christmas event
+// «Reto de Navidad» (src-tauri/src/event.rs). Three bubbles, each remembered in localStorage: the start once
+// per year, a reminder at most once a day (never the day of the start), the unlock once (clickable: opens the
+// wardrobe). Nothing is said outside the window. (This build has no talk-mode setting yet: always «normal».)
+const EV_KEY = 'tapomo.event.navidad';
+let eventNotice = false; // the «Mira el armario» bubble is up: a click opens the wardrobe
+let eventTimer = null;
+const EV_BUBBLE_MS = 7000;
+
+function dismissEvent() {
+  eventNotice = false;
+  clearTimeout(eventTimer);
+  $('bubble').hidden = true;
+  $('bubble').classList.remove('up-hi');
+  reportHit();
+}
+
+const evGet = (k) => { try { return localStorage.getItem(`${EV_KEY}.${k}`); } catch (_) { return null; } };
+const evSet = (k, v) => { try { localStorage.setItem(`${EV_KEY}.${k}`, String(v)); } catch (_) { /* optional */ } };
+const localDay = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+
+/** Says the right event bubble, if any, when Tapomo is free to talk. */
+async function maybeEventSay() {
+  const free = wasVisible && !state.paused && !state.asleep && !PetUpdate.waiting && !PetUpdate.busy && !updateVersion && $('bubble').hidden;
+  if (!free) return;
+  const ev = await Events.load();
+  if (!ev || !$('bubble').hidden) return;
+  const year = String(ev.year);
+  if (ev.done && evGet('unlocked') !== year) {
+    evSet('unlocked', year);
+    evSet('remind', localDay());
+    Mascot.jump(svg, { big: true });
+    const el = $('bubble');
+    clearTimeout(bubbleTimer);
+    el.textContent = t('pet.event.unlocked');
+    el.classList.remove('tip');
+    el.classList.add('big', 'up-hi');
+    el.hidden = false;
+    el.style.animation = 'none';
+    void el.offsetWidth;
+    el.style.animation = '';
+    eventNotice = true;
+    eventTimer = setTimeout(dismissEvent, EV_BUBBLE_MS);
+    reportHit();
+    setTimeout(reportHit, 300);
+    return;
+  }
+  if (!ev.active || ev.done) return;
+  if (evGet('start') !== year) {
+    evSet('start', year);
+    evSet('remind', localDay()); // the start counts as today's message
+    sayText(t('pet.event.start', { goal: ev.goal }), 6000, false, true);
+  } else if (evGet('remind') !== localDay()) {
+    evSet('remind', localDay());
+    sayText(t('pet.event.remind', { n: Events.left() }), 4500, false, true);
+  }
+}
+
 // ------------------------------------------------------------------ init
 
 async function init() {
@@ -792,6 +854,7 @@ async function init() {
     listen('tapomo://settings', () => loadSettings().catch(console.error)),
     listen('tapomo://pet-say', () => onClick()),
     listen('tapomo://pet-thanks', () => { Mascot.jump(svg, { big: false }); say('pet.thanks', TIP_MS); }),
+    listen('tapomo://event', () => { invoke('get_settings').then(applyLook).catch(console.error); setTimeout(() => maybeEventSay().catch(console.error), 1500); }),
     listen('tapomo://pet-state', (e) => onPetState(e.payload)),
     listen('tapomo://pet-hover', (e) => setHover(!!e.payload)),
     listen('tapomo://cursor', (e) => Mascot.lookAtPoint(svg, e.payload.x, e.payload.y)),
@@ -813,6 +876,8 @@ async function init() {
     say: (text, ms) => sayText(text, ms, false, true),
     canSpeak: () => wasVisible && !state.paused && !state.asleep && !PetUpdate.waiting && !PetUpdate.busy && !updateVersion && $('bubble').hidden,
   });
+  setTimeout(() => maybeEventSay().catch(console.error), 8000);
+  setInterval(() => maybeEventSay().catch(console.error), 10 * 60 * 1000); // the day may turn over while it is on
   setInterval(() => {
     if (Date.now() - state.lastKeyAt > SLEEP_AFTER_MS) goToSleep();
     if ((window.devicePixelRatio || 1) !== lastDpr) reportHit(); // moved to another monitor

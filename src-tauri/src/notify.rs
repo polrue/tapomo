@@ -102,6 +102,22 @@ pub fn announce(app: &AppHandle, conn: &Connection, settled: &xp::Settled, windo
     }
 }
 
+/// Shows the toast of an unlocked event (same opt-in as the challenge toasts).
+pub fn announce_event(app: &AppHandle, conn: &Connection, window_visible: bool) {
+    let settings = match db::get_settings(conn) {
+        Ok(s) => s,
+        Err(e) => return log::error!("could not read settings for the notification: {e}"),
+    };
+    if !settings.notify_challenges || window_in_use(app, window_visible) {
+        return;
+    }
+    let lang = i18n::resolve(&settings.language);
+    let t = Toast { title: i18n::tr(lang, "notify.event.title"), body: i18n::tr(lang, "notify.event.body") };
+    if let Err(e) = app.notification().builder().title(t.title).body(t.body).show() {
+        log::warn!("could not show the notification: {e}");
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

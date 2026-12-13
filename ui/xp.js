@@ -15,9 +15,10 @@ const Progress = (() => {
     return n.length > 2 ? `${n.slice(0, -1).join(', ')}${t('level.and')}${n[n.length - 1]}` : n.join(t('level.and'));
   };
   const kindOf = (id) => (Wardrobe.ITEMS.find((i) => i.id === id) || {}).kind;
+  const eventOf = (id) => (Wardrobe.ITEMS.find((i) => i.id === id) || {}).event;
   const levelOf = (id) => (Wardrobe.ITEMS.find((i) => i.id === id) || {}).level || 1;
   /** Locked items say how to get them: a level, or "for supporters". */
-  const lockText = (id) => ((Wardrobe.ITEMS.find((i) => i.id === id) || {}).supporter ? t('wd.supporter') : t('wd.locked', { lv: fmt(levelOf(id)) }));
+  const lockText = (id) => (eventOf(id) ? t('event.navidad.tile') : (Wardrobe.ITEMS.find((i) => i.id === id) || {}).supporter ? t('wd.supporter') : t('wd.locked', { lv: fmt(levelOf(id)) }));
 
   // ------------------------------------------------------------------ look
 
@@ -283,23 +284,28 @@ const Progress = (() => {
 
   function buildWardrobe() {
     wardrobeBuilt = true;
+    const make = (grid, item, kind) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'wd-item';
+      b.dataset.id = item.id;
+      const label = document.createElement('span');
+      label.className = 'wd-name';
+      const lock = document.createElement('span');
+      lock.className = 'wd-lock';
+      b.append(thumb({ skin: kind === 'skin' ? item.id : 'clasico', acc: kind === 'acc' ? [item.id] : [] }, true), label, lock);
+      b.addEventListener('click', () => onItem(item.id));
+      grid.append(b);
+    };
     for (const kind of ['skin', 'acc']) {
       const grid = $(kind === 'skin' ? 'wd-skins' : 'wd-accs');
       grid.replaceChildren();
-      for (const item of Wardrobe.ITEMS.filter((i) => i.kind === kind)) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'wd-item';
-        b.dataset.id = item.id;
-        const label = document.createElement('span');
-        label.className = 'wd-name';
-        const lock = document.createElement('span');
-        lock.className = 'wd-lock';
-        b.append(thumb({ skin: kind === 'skin' ? item.id : 'clasico', acc: kind === 'acc' ? [item.id] : [] }, true), label, lock);
-        b.addEventListener('click', () => onItem(item.id));
-        grid.append(b);
-      }
+      for (const item of Wardrobe.ITEMS.filter((i) => i.kind === kind && !i.event)) make(grid, item, kind);
     }
+    // Event clothing (Christmas) lives in its own section.
+    const evGrid = $('wd-event');
+    evGrid.replaceChildren();
+    for (const item of Wardrobe.eventItems('navidad')) make(evGrid, item, 'acc');
     paintWardrobe();
   }
 
@@ -307,9 +313,17 @@ const Progress = (() => {
     if (!wardrobeBuilt || !st) return;
     const look = Wardrobe.get();
     const open = new Set(Wardrobe.unlocked(st.level));
+    const ev = Events.get();
+    $('wd-event-box').hidden = !Events.showSection();
+    $('wd-event-title').textContent = t('wd.event.navidad');
+    const evHelp = $('wd-event-help');
+    evHelp.hidden = !(ev && ev.active && !ev.done);
+    if (!evHelp.hidden) evHelp.textContent = t('event.navidad.locked', { n: fmt(Events.left()) });
     document.querySelectorAll('.wd-item').forEach((b) => {
       const id = b.dataset.id;
       const unlocked = open.has(id);
+      // Event clothing nobody owns is not shown outside the event.
+      if (eventOf(id)) b.hidden = !unlocked && !(ev && ev.active);
       const on = kindOf(id) === 'skin' ? look.skin === id : look.acc.includes(id);
       b.disabled = !unlocked;
       b.toggleAttribute('data-locked', !unlocked);
@@ -618,9 +632,11 @@ const Progress = (() => {
   async function refresh(r = range) {
     range = r;
     st = await invoke('get_xp');
+    await Events.load();
     Wardrobe.grandfather(st.level);
     applyLook();
     renderLevel();
+    Events.renderCard();
     renderChallenges();
     paintWardrobe();
     maybeReveal();
@@ -629,10 +645,12 @@ const Progress = (() => {
   /** `tapomo://xp`: XP changed; a level-up opens the reveal, a finished challenge gets its stamp. */
   async function onXp(p) {
     st = await invoke('get_xp');
+    await Events.load();
     Wardrobe.grandfather(st.level);
     League.refresh().catch(showError);
     applyLook();
     renderLevel();
+    Events.renderCard();
     renderChallenges(p.challenges || []);
     paintWardrobe();
     if ((p.badges || []).length) await Badges.refresh();
@@ -659,6 +677,7 @@ const Progress = (() => {
   /** Language changed: redraw the texts. */
   function relabel() {
     renderLevel();
+    Events.renderCard();
     renderChallenges();
     paintWardrobe();
   }

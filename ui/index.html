@@ -110,6 +110,13 @@
       </div>
     </section>
 
+    <section data-page="hoy" class="card event" id="event" aria-labelledby="ev-title" hidden>
+      <h2 id="ev-title"></h2>
+      <p class="ev-xp" id="ev-xp"></p>
+      <div class="lv-bar" id="ev-bar" role="progressbar" aria-valuemin="0" aria-labelledby="ev-title"><i id="ev-fill"></i></div>
+      <p class="lv-next" id="ev-help"></p>
+    </section>
+
     <section data-page="hoy" class="card challenges" id="challenges" aria-labelledby="ch-title" hidden>
       <h2><span id="ch-title" data-i18n="ch.title"></span><button type="button" class="info" data-tip="tip.challenges" data-i18n-aria="tip.more">i</button></h2>
       <ul class="ch-list" id="ch-list"></ul>
@@ -379,6 +386,11 @@
       <h3 data-i18n="wd.accessories"></h3>
       <p class="wd-removed" id="wd-removed" aria-live="polite" hidden></p>
       <div class="wd-grid" id="wd-accs"></div>
+      <div id="wd-event-box" hidden>
+        <h3 id="wd-event-title"></h3>
+        <p class="hint" id="wd-event-help" hidden></p>
+        <div class="wd-grid" id="wd-event"></div>
+      </div>
     </details>
 
     <section data-page="tapomo" class="card news" id="news" aria-labelledby="news-title" hidden>
@@ -696,6 +708,7 @@
   <script src="league.js"></script>
   <script src="whatsnew.js"></script>
   <script src="autostart-ask.js"></script>
+  <script src="event.js"></script>
   <script src="xp.js"></script>
   <script src="app.js"></script>
 </body>

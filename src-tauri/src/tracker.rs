@@ -549,6 +549,16 @@ impl Tracker {
             }
         };
         crate::notify::announce(&self.app, &self.conn, &settled, self.shared.window_visible.load(Ordering::Relaxed));
+        // Yearly event (Christmas): unlocks the moment its XP goal is reached.
+        match crate::event::check(&self.conn) {
+            Ok((state, true)) => {
+                log::info!("event {} {} unlocked", state.id, state.year);
+                crate::notify::announce_event(&self.app, &self.conn, self.shared.window_visible.load(Ordering::Relaxed));
+                let _ = self.app.emit("tapomo://event", state);
+            }
+            Ok(_) => {}
+            Err(e) => log::error!("could not check the event: {e}"),
+        }
         if !new_badges.is_empty() {
             settled.total = xp::total(&self.conn).unwrap_or(settled.total);
         }
