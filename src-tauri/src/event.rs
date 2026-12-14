@@ -13,7 +13,7 @@ use serde::Serialize;
 use crate::db;
 
 /// XP to earn inside the window.
-pub const GOAL_XP: i64 = 400;
+pub const GOAL_XP: i64 = 300;
 const KEY: &str = "event_navidad";
 
 /// Day number (days since 1970-01-01) of a civil date (Howard Hinnant's algorithm).
@@ -183,7 +183,7 @@ mod tests {
         let (s, fresh) = check_on(&c, day(2026, 12, 24)).unwrap();
         assert_eq!(s.xp, 250);
         assert!(!s.done && !fresh);
-        assert_eq!(s.goal, 400);
+        assert_eq!(s.goal, 300);
         assert_eq!(s.ends_day, day(2026, 12, 24));
     }
 
