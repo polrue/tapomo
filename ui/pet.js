@@ -820,13 +820,38 @@ async function maybeEventSay() {
     return;
   }
   if (!ev.active || ev.done) return;
+  // A new item along the way: «¡Prenda nueva: Gorro de Papá Noel!» (clickable, opens the wardrobe).
+  const seen = Number((evGet('item') || '').split(':')[0] === year ? evGet('item').split(':')[1] : 0) || 0;
+  const got = Events.earned();
+  const fresh = Wardrobe.eventItems(ev.id).filter((i) => i.event.year === ev.year && i.event.xp > seen && i.event.xp <= got && i.event.xp < ev.goal)
+    .sort((a, b) => b.event.xp - a.event.xp)[0];
+  if (fresh) {
+    evSet('item', `${year}:${fresh.event.xp}`);
+    evSet('start', year);
+    evSet('remind', localDay());
+    Mascot.jump(svg, { big: false });
+    const el = $('bubble');
+    clearTimeout(bubbleTimer);
+    el.textContent = t('pet.event.item', { item: t(`item.${fresh.id}`) });
+    el.classList.remove('tip', 'big');
+    el.classList.add('up-hi');
+    el.hidden = false;
+    el.style.animation = 'none';
+    void el.offsetWidth;
+    el.style.animation = '';
+    eventNotice = true;
+    eventTimer = setTimeout(dismissEvent, EV_BUBBLE_MS);
+    reportHit();
+    setTimeout(reportHit, 300);
+    return;
+  }
   if (evGet('start') !== year) {
     evSet('start', year);
     evSet('remind', localDay()); // the start counts as today's message
     sayText(t('pet.event.start', { goal: ev.goal }), 6000, false, true);
   } else if (evGet('remind') !== localDay()) {
     evSet('remind', localDay());
-    sayText(t('pet.event.remind', { n: Events.left() }), 4500, false, true);
+    if (Events.next()) sayText(t('pet.event.remind', { n: Events.leftNext() }), 4500, false, true);
   }
 }
 

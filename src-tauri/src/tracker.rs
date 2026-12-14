@@ -551,9 +551,13 @@ impl Tracker {
         crate::notify::announce(&self.app, &self.conn, &settled, self.shared.window_visible.load(Ordering::Relaxed));
         // Yearly event (Christmas): unlocks the moment its XP goal is reached.
         match crate::event::check(&self.conn) {
-            Ok((state, true)) => {
+            Ok((state, crate::event::Change::Unlocked)) => {
                 log::info!("event {} {} unlocked", state.id, state.year);
                 crate::notify::announce_event(&self.app, &self.conn, self.shared.window_visible.load(Ordering::Relaxed));
+                let _ = self.app.emit("tapomo://event", state);
+            }
+            // Progress: the wardrobe and the pet unlock the items whose threshold was crossed.
+            Ok((state, crate::event::Change::Progress)) => {
                 let _ = self.app.emit("tapomo://event", state);
             }
             Ok(_) => {}

@@ -18,7 +18,7 @@ const Progress = (() => {
   const eventOf = (id) => (Wardrobe.ITEMS.find((i) => i.id === id) || {}).event;
   const levelOf = (id) => (Wardrobe.ITEMS.find((i) => i.id === id) || {}).level || 1;
   /** Locked items say how to get them: a level, or "for supporters". */
-  const lockText = (id) => (eventOf(id) ? t('event.navidad.tile') : (Wardrobe.ITEMS.find((i) => i.id === id) || {}).supporter ? t('wd.supporter') : t('wd.locked', { lv: fmt(levelOf(id)) }));
+  const lockText = (id) => (eventOf(id) ? t('event.navidad.tile_xp', { xp: fmt(eventOf(id).xp || 0) }) : (Wardrobe.ITEMS.find((i) => i.id === id) || {}).supporter ? t('wd.supporter') : t('wd.locked', { lv: fmt(levelOf(id)) }));
 
   // ------------------------------------------------------------------ look
 
@@ -318,7 +318,7 @@ const Progress = (() => {
     $('wd-event-title').textContent = t('wd.event.navidad');
     const evHelp = $('wd-event-help');
     evHelp.hidden = !(ev && ev.active && !ev.done);
-    if (!evHelp.hidden) evHelp.textContent = t('event.navidad.locked', { n: fmt(Events.left()) });
+    if (!evHelp.hidden) evHelp.textContent = Events.nextText();
     document.querySelectorAll('.wd-item').forEach((b) => {
       const id = b.dataset.id;
       const unlocked = open.has(id);

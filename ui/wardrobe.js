@@ -5,7 +5,7 @@
 // mochi, never its shape or face. Styles live in wardrobe.css. Load after mascot.js.
 //
 // API: Wardrobe.ITEMS, REWARD_LEVELS, itemsAt, unlocked, nextReward, clashes, wear, set, get,
-//      decorate, preview, setSupporter, setEventYears, eventItems (event-only items, see «Christmas»), grandfather, newRewardsFor, newRewardsSeen, markNewRewardsSeen. Display names are NOT here: the app uses the i18n keys `item.<id>`.
+//      decorate, preview, setSupporter, setEventYears, setEventXp, eventItems (event-only items, see «Christmas»), grandfather, newRewardsFor, newRewardsSeen, markNewRewardsSeen. Display names are NOT here: the app uses the i18n keys `item.<id>`.
 (() => {
   'use strict';
   if (window.Wardrobe) return;
@@ -744,6 +744,8 @@
   Object.assign(PROP_ART, XMAS_ART);
   const XMAS_IDS = Object.keys(XMAS_ART);
   const XMAS_EVENT = { id: 'navidad', year: 2026 };
+  // Event XP each item needs (progressive unlock, Pol 2026-12-14): accessories along the way, costumes at the goal.
+  const XMAS_XP = { gorronoel: 30, bufandacaramelo: 60, diademareno: 90, orejerasblancas: 120, lucecitas: 150, orejerasrosas: 180, nevada: 210, muerdago: 240, arbolnevado: 300, tio: 300, reno: 300 };
 
   // ------------------------------------------------------------------ catalogue
   const ACC_IDS = ['lacito', 'gafas', 'bufanda', 'auris', 'gorrito', 'pajarita', 'capa', 'chef', 'flores', 'aureola'];
@@ -882,7 +884,7 @@
   ITEMS.push({ id: 'mecenas', kind: 'skin', level: 0, supporter: true, theme: THEME.mecenas, slots: [] });
   // Event-only accessories: level 0 and never in PACKS / REWARD_LEVELS / itemsAt / grandfather. unlocked() lists
   // one only when the user owns that event year (setEventYears).
-  for (const id of XMAS_IDS) ITEMS.push({ id, kind: 'acc', level: 0, event: XMAS_EVENT, theme: THEME[id], slots: slotsOf(id).slice() });
+  for (const id of XMAS_IDS) ITEMS.push({ id, kind: 'acc', level: 0, event: { ...XMAS_EVENT, xp: XMAS_XP[id] }, theme: THEME[id], slots: slotsOf(id).slice() });
   const BY_ID = Object.fromEntries(ITEMS.map((i) => [i.id, i]));
   const REWARD_LEVELS = PACKS.map((p) => p[0]);
   const isAcc = (id) => typeof id === 'string' && BY_ID[id] !== undefined && BY_ID[id].kind === 'acc';
@@ -896,7 +898,17 @@
   const eventYears = {};
   /** Sets the owned years of an event, e.g. setEventYears('navidad', [2026]). Returns the stored list. */
   const setEventYears = (id, years) => { eventYears[id] = new Set((Array.isArray(years) ? years : []).map(Number).filter(Number.isFinite)); return [...eventYears[id]]; };
-  const eventOwned = (ev) => !!eventYears[ev.id] && eventYears[ev.id].has(ev.year);
+  // Best event XP reached per event and year: { navidad: { 2026: 140 } }. An item is owned when its year is
+  // owned (goal reached) or that year's XP reached the item's own threshold.
+  const eventXp = {};
+  /** Sets the event XP reached per year, e.g. setEventXp('navidad', { 2026: 140 }). */
+  const setEventXp = (id, byYear) => {
+    eventXp[id] = {};
+    for (const [y, v] of Object.entries(byYear || {})) if (Number.isFinite(Number(v))) eventXp[id][Number(y)] = Number(v);
+    return { ...eventXp[id] };
+  };
+  const eventOwned = (ev) => (!!eventYears[ev.id] && eventYears[ev.id].has(ev.year))
+    || (Number.isFinite(ev.xp) && ((eventXp[ev.id] || {})[ev.year] || 0) >= ev.xp);
   /** The items of an event (owned or not), e.g. for the locked preview. */
   const eventItems = (id) => ITEMS.filter((i) => i.event && i.event.id === id);
 
@@ -1165,5 +1177,5 @@
   /** A small CSS colour for a hair-colour swatch in the UI (the palette's base fill). */
   const hairSwatch = (c) => hairPal(c).base;
 
-  window.Wardrobe = { HAIR_COLORS, hairSwatch, ITEMS, REWARD_LEVELS, itemsAt, unlocked, nextReward, clashes, wear, set, get, decorate, preview, setSupporter, setEventYears, eventItems, grandfather, newRewardsFor, newRewardsSeen, markNewRewardsSeen };
+  window.Wardrobe = { HAIR_COLORS, hairSwatch, ITEMS, REWARD_LEVELS, itemsAt, unlocked, nextReward, clashes, wear, set, get, decorate, preview, setSupporter, setEventYears, setEventXp, eventItems, grandfather, newRewardsFor, newRewardsSeen, markNewRewardsSeen };
 })();

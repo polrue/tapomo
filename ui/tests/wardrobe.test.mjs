@@ -24,7 +24,9 @@ test('event items exist, are level 0 and carry the event', () => {
   assert.deepEqual(plain(W.eventItems('navidad').map((i) => i.id)), XMAS);
   for (const i of W.eventItems('navidad')) {
     assert.equal(i.level, 0);
-    assert.deepEqual({ ...i.event }, { id: 'navidad', year: 2026 });
+    assert.equal(i.event.id, 'navidad');
+    assert.equal(i.event.year, 2026);
+    assert.ok(i.event.xp > 0 && i.event.xp <= 300);
   }
   assert.deepEqual(plain(W.eventItems('otro')), []);
 });
@@ -39,6 +41,22 @@ test('unlocked() lists event items only for an owned year', () => {
   assert.deepEqual(plain(has(1)), XMAS); // independent of level
   W.setEventYears('navidad', []);
   assert.deepEqual(plain(has(99)), []);
+});
+
+test('event items unlock one by one with the event XP; costumes only at 300', () => {
+  const W = wardrobe();
+  const has = () => plain(W.unlocked(1).filter((id) => XMAS.includes(id))).sort();
+  W.setEventYears('navidad', []);
+  W.setEventXp('navidad', { 2026: 29 });
+  assert.deepEqual(has(), []);
+  W.setEventXp('navidad', { 2026: 30 });
+  assert.deepEqual(has(), ['gorronoel']);
+  W.setEventXp('navidad', { 2026: 299 });
+  assert.deepEqual(has(), ['bufandacaramelo', 'diademareno', 'gorronoel', 'lucecitas', 'muerdago', 'nevada', 'orejerasblancas', 'orejerasrosas']);
+  W.setEventXp('navidad', { 2026: 300 });
+  assert.deepEqual(has(), [...XMAS].sort());
+  W.setEventXp('navidad', { 2025: 999 }); // another year's XP does not count
+  assert.deepEqual(has(), []);
 });
 
 test('event items never enter the level schedule', () => {

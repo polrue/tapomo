@@ -7,6 +7,8 @@
 //! so nobody gets the clothing «for free» on the first open (Pol, 2026-12-14).
 //! Owned years live in the `event_navidad` setting as a comma list (`2026,2027`).
 
+use std::collections::BTreeMap;
+
 use rusqlite::Connection;
 use serde::Serialize;
 
@@ -76,11 +78,38 @@ pub struct EventState {
     pub owned: Vec<i64>,
     /// Last day of the window (day number).
     pub ends_day: i64,
+    /// Best event XP reached per year (kept for ever): the wardrobe unlocks each item at its own threshold.
+    pub earned: BTreeMap<i64, i64>,
 }
 
-/// State on `today`; unlocks (and persists) the year when the window is open and the goal is reached.
-/// The bool says the unlock happened just now.
-fn check_on(conn: &Connection, today: i64) -> rusqlite::Result<(EventState, bool)> {
+const XP_PREFIX: &str = "event_navidad_xp_";
+
+fn earned_years(conn: &Connection) -> rusqlite::Result<BTreeMap<i64, i64>> {
+    let mut st = conn.prepare("SELECT key, value FROM settings WHERE key LIKE 'event_navidad_xp_%'")?;
+    let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+    let mut m = BTreeMap::new();
+    for row in rows {
+        let (k, v) = row?;
+        if let (Ok(y), Ok(x)) = (k[XP_PREFIX.len()..].parse::<i64>(), v.trim().parse::<i64>()) {
+            m.insert(y, x);
+        }
+    }
+    Ok(m)
+}
+
+/// What a check changed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Change {
+    None,
+    /// The event XP grew (an item may have unlocked).
+    Progress,
+    /// The goal was reached just now.
+    Unlocked,
+}
+
+/// State on `today`; while the window is open it keeps the best event XP of the year and unlocks the year when
+/// the goal is reached.
+fn check_on(conn: &Connection, today: i64) -> rusqlite::Result<(EventState, Change)> {
     let year = year_of_day(today);
     let (from, to) = window(year);
     let active = (from..=to).contains(&today);
@@ -107,20 +136,29 @@ fn check_on(conn: &Connection, today: i64) -> rusqlite::Result<(EventState, bool
     let from = start;
     let xp: i64 = conn.query_row("SELECT COALESCE(SUM(amount), 0) FROM xp_events WHERE day >= ?1 AND day <= ?2 AND kind <> 'retro' AND kind NOT LIKE 'badge:%'", [from, to], |r| r.get(0))?;
     let mut owned = owned_years(conn)?;
-    let mut fresh = false;
+    let mut change = Change::None;
+    if active {
+        let key = format!("{XP_PREFIX}{year}");
+        let best = db::get_raw(conn, &key)?.and_then(|v| v.trim().parse::<i64>().ok()).unwrap_or(0);
+        if xp > best {
+            db::set_raw(conn, &key, &xp.to_string())?;
+            change = Change::Progress;
+        }
+    }
     if active && xp >= GOAL_XP && !owned.contains(&year) {
         owned.push(year);
         owned.sort_unstable();
         let list: Vec<String> = owned.iter().map(i64::to_string).collect();
         db::set_raw(conn, KEY, &list.join(","))?;
-        fresh = true;
+        change = Change::Unlocked;
     }
     let done = owned.contains(&year);
-    Ok((EventState { id: "navidad", year, active, goal: GOAL_XP, xp, done, owned, ends_day: to }, fresh))
+    let earned = earned_years(conn)?;
+    Ok((EventState { id: "navidad", year, active, goal: GOAL_XP, xp, done, owned, ends_day: to, earned }, change))
 }
 
-/// Reads the state of the event today, unlocking it when due. `true` = unlocked just now.
-pub fn check(conn: &Connection) -> rusqlite::Result<(EventState, bool)> {
+/// Reads the state of the event today, keeping progress and unlocking it when due.
+pub fn check(conn: &Connection) -> rusqlite::Result<(EventState, Change)> {
     check_on(conn, today(conn)?)
 }
 
@@ -180,9 +218,9 @@ mod tests {
         xp(&c, day(2025, 12, 5), "typing", 300); // last year
         xp(&c, day(2026, 12, 1), "typing", 150);
         xp(&c, day(2026, 12, 24), "goal", 100);
-        let (s, fresh) = check_on(&c, day(2026, 12, 24)).unwrap();
+        let (s, ch) = check_on(&c, day(2026, 12, 24)).unwrap();
         assert_eq!(s.xp, 250);
-        assert!(!s.done && !fresh);
+        assert!(!s.done && ch != Change::Unlocked);
         assert_eq!(s.goal, 300);
         assert_eq!(s.ends_day, day(2026, 12, 24));
     }
@@ -193,15 +231,15 @@ mod tests {
         seen(&c, day(2026, 12, 3));
         xp(&c, day(2026, 12, 3), "typing", 250);
         xp(&c, day(2026, 12, 4), "typing", 150);
-        let (s, fresh) = check_on(&c, day(2026, 12, 4)).unwrap();
-        assert!(s.done && fresh);
+        let (s, ch) = check_on(&c, day(2026, 12, 4)).unwrap();
+        assert!(s.done && ch == Change::Unlocked);
         assert_eq!(s.owned, vec![2026]);
-        let (s, fresh) = check_on(&c, day(2026, 12, 5)).unwrap();
-        assert!(s.done && !fresh);
+        let (s, ch) = check_on(&c, day(2026, 12, 5)).unwrap();
+        assert!(s.done && ch != Change::Unlocked);
         assert_eq!(db::get_raw(&c, KEY).unwrap().as_deref(), Some("2026"));
         // After the window: no longer active, still owned; the next year starts fresh.
-        let (s, fresh) = check_on(&c, day(2026, 12, 26)).unwrap();
-        assert!(!s.active && s.done && !fresh);
+        let (s, ch) = check_on(&c, day(2026, 12, 26)).unwrap();
+        assert!(!s.active && s.done && ch != Change::Unlocked);
         assert_eq!(s.owned, vec![2026]);
         seen(&c, day(2027, 12, 2));
         let (s, _) = check_on(&c, day(2027, 12, 2)).unwrap();
@@ -213,12 +251,12 @@ mod tests {
     fn xp_before_the_first_open_does_not_count() {
         let c = mem();
         xp(&c, day(2026, 12, 2), "typing", 900); // typed before getting the event version
-        let (s, fresh) = check_on(&c, day(2026, 12, 14)).unwrap(); // first open: starts counting today
-        assert!(!s.done && !fresh && s.xp == 0);
+        let (s, ch) = check_on(&c, day(2026, 12, 14)).unwrap(); // first open: starts counting today
+        assert!(!s.done && ch != Change::Unlocked && s.xp == 0);
         xp(&c, day(2026, 12, 14), "typing", 250);
         xp(&c, day(2026, 12, 15), "typing", 150);
-        let (s, fresh) = check_on(&c, day(2026, 12, 15)).unwrap();
-        assert!(s.done && fresh && s.xp == 400);
+        let (s, ch) = check_on(&c, day(2026, 12, 15)).unwrap();
+        assert!(s.done && ch == Change::Unlocked && s.xp == 400);
     }
 
     #[test]
@@ -228,6 +266,20 @@ mod tests {
         xp(&c, day(2026, 12, 2), "typing", 900);
         let (s, _) = check_on(&c, day(2026, 12, 14)).unwrap();
         assert!(!s.done && s.xp == 0 && s.owned.is_empty());
+    }
+
+    #[test]
+    fn best_xp_is_kept_per_year_after_the_window() {
+        let c = mem();
+        seen(&c, day(2026, 12, 20));
+        xp(&c, day(2026, 12, 20), "typing", 140);
+        let (s, ch) = check_on(&c, day(2026, 12, 20)).unwrap();
+        assert_eq!(ch, Change::Progress);
+        assert_eq!(s.earned.get(&2026), Some(&140));
+        let (_, ch) = check_on(&c, day(2026, 12, 20)).unwrap();
+        assert_eq!(ch, Change::None);
+        let (s, _) = check_on(&c, day(2027, 1, 3)).unwrap();
+        assert!(!s.done && s.earned.get(&2026) == Some(&140)); // partial items stay
     }
 
     #[test]
@@ -243,7 +295,7 @@ mod tests {
         let c = mem();
         seen(&c, day(2026, 12, 20));
         xp(&c, day(2026, 12, 20), "typing", 500);
-        let (s, fresh) = check_on(&c, day(2026, 12, 25)).unwrap();
-        assert!(!s.done && !fresh && s.owned.is_empty()); // missed = lost
+        let (s, ch) = check_on(&c, day(2026, 12, 25)).unwrap();
+        assert!(!s.done && ch != Change::Unlocked && s.owned.is_empty()); // missed = lost
     }
 }
