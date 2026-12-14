@@ -2,7 +2,9 @@
 //! and that year's Christmas clothing is yours for ever. Missed = lost; nothing is shown outside the
 //! window to those who do not own it.
 //!
-//! Event XP is the sum of `xp_events` of those days (XP earned before this version was installed counts).
+//! Event XP is the sum of `xp_events` from the day this install first saw that year's window (stored in
+//! `event_navidad_from_<year>`) to the 24th: XP earned before the event reached the user does not count,
+//! so nobody gets the clothing «for free» on the first open (Pol, 2026-12-14).
 //! Owned years live in the `event_navidad` setting as a comma list (`2026,2027`).
 
 use rusqlite::Connection;
@@ -82,6 +84,16 @@ fn check_on(conn: &Connection, today: i64) -> rusqlite::Result<(EventState, bool
     let year = year_of_day(today);
     let (from, to) = window(year);
     let active = (from..=to).contains(&today);
+    let from_key = format!("{KEY}_from_{year}");
+    let start = match db::get_raw(conn, &from_key)?.and_then(|v| v.trim().parse::<i64>().ok()) {
+        Some(d) => d.max(from),
+        None if active => {
+            db::set_raw(conn, &from_key, &today.to_string())?;
+            today
+        }
+        None => to + 1, // never saw this year's window: nothing counts
+    };
+    let from = start;
     let xp: i64 = conn.query_row("SELECT COALESCE(SUM(amount), 0) FROM xp_events WHERE day >= ?1 AND day <= ?2 AND kind <> 'retro' AND kind NOT LIKE 'badge:%'", [from, to], |r| r.get(0))?;
     let mut owned = owned_years(conn)?;
     let mut fresh = false;
@@ -121,6 +133,10 @@ mod tests {
         days_from_civil(y, m, d)
     }
 
+    fn seen(c: &Connection, d: i64) {
+        db::set_raw(c, &format!("{KEY}_from_{}", year_of_day(d)), &d.to_string()).unwrap();
+    }
+
     fn xp(c: &Connection, d: i64, kind: &str, amount: i64) {
         c.execute("INSERT INTO xp_events(ts, day, kind, amount) VALUES (0, ?1, ?2, ?3)", rusqlite::params![d, kind, amount]).unwrap();
     }
@@ -147,6 +163,7 @@ mod tests {
     #[test]
     fn only_window_xp_counts() {
         let c = mem();
+        seen(&c, day(2026, 12, 1));
         xp(&c, day(2026, 11, 30), "typing", 300); // before
         xp(&c, day(2026, 12, 25), "typing", 300); // after
         xp(&c, day(2025, 12, 5), "typing", 300); // last year
@@ -162,6 +179,7 @@ mod tests {
     #[test]
     fn unlocks_once_and_is_kept_after_the_window() {
         let c = mem();
+        seen(&c, day(2026, 12, 3));
         xp(&c, day(2026, 12, 3), "typing", 250);
         xp(&c, day(2026, 12, 4), "typing", 150);
         let (s, fresh) = check_on(&c, day(2026, 12, 4)).unwrap();
@@ -174,14 +192,36 @@ mod tests {
         let (s, fresh) = check_on(&c, day(2026, 12, 26)).unwrap();
         assert!(!s.active && s.done && !fresh);
         assert_eq!(s.owned, vec![2026]);
+        seen(&c, day(2027, 12, 2));
         let (s, _) = check_on(&c, day(2027, 12, 2)).unwrap();
         assert!(s.active && !s.done && s.xp == 0);
         assert_eq!(s.owned, vec![2026]);
     }
 
     #[test]
+    fn xp_before_the_first_open_does_not_count() {
+        let c = mem();
+        xp(&c, day(2026, 12, 2), "typing", 900); // typed before getting the event version
+        let (s, fresh) = check_on(&c, day(2026, 12, 14)).unwrap(); // first open: starts counting today
+        assert!(!s.done && !fresh && s.xp == 0);
+        xp(&c, day(2026, 12, 14), "typing", 250);
+        xp(&c, day(2026, 12, 15), "typing", 150);
+        let (s, fresh) = check_on(&c, day(2026, 12, 15)).unwrap();
+        assert!(s.done && fresh && s.xp == 400);
+    }
+
+    #[test]
+    fn opened_after_the_window_counts_nothing() {
+        let c = mem();
+        xp(&c, day(2026, 12, 20), "typing", 900);
+        let (s, _) = check_on(&c, day(2026, 12, 26)).unwrap();
+        assert!(!s.done && s.xp == 0);
+    }
+
+    #[test]
     fn nothing_unlocks_outside_the_window() {
         let c = mem();
+        seen(&c, day(2026, 12, 20));
         xp(&c, day(2026, 12, 20), "typing", 500);
         let (s, fresh) = check_on(&c, day(2026, 12, 25)).unwrap();
         assert!(!s.done && !fresh && s.owned.is_empty()); // missed = lost
