@@ -85,7 +85,18 @@ fn check_on(conn: &Connection, today: i64) -> rusqlite::Result<(EventState, bool
     let (from, to) = window(year);
     let active = (from..=to).contains(&today);
     let from_key = format!("{KEY}_from_{year}");
-    let start = match db::get_raw(conn, &from_key)?.and_then(|v| v.trim().parse::<i64>().ok()) {
+    let seen = db::get_raw(conn, &from_key)?.and_then(|v| v.trim().parse::<i64>().ok());
+    if seen.is_none() {
+        // A year owned without a start day was unlocked by a 1.2.0 test build that counted XP since 1 December:
+        // take it back so the challenge starts from zero.
+        let mut owned = owned_years(conn)?;
+        if owned.contains(&year) {
+            owned.retain(|y| *y != year);
+            let list: Vec<String> = owned.iter().map(i64::to_string).collect();
+            db::set_raw(conn, KEY, &list.join(","))?;
+        }
+    }
+    let start = match seen {
         Some(d) => d.max(from),
         None if active => {
             db::set_raw(conn, &from_key, &today.to_string())?;
@@ -208,6 +219,15 @@ mod tests {
         xp(&c, day(2026, 12, 15), "typing", 150);
         let (s, fresh) = check_on(&c, day(2026, 12, 15)).unwrap();
         assert!(s.done && fresh && s.xp == 400);
+    }
+
+    #[test]
+    fn a_test_build_unlock_without_start_day_is_taken_back() {
+        let c = mem();
+        db::set_raw(&c, KEY, "2026").unwrap();
+        xp(&c, day(2026, 12, 2), "typing", 900);
+        let (s, _) = check_on(&c, day(2026, 12, 14)).unwrap();
+        assert!(!s.done && s.xp == 0 && s.owned.is_empty());
     }
 
     #[test]
