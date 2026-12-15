@@ -31,6 +31,8 @@ const WhatsNew = (() => {
       { ic: '📌', key: 'ontop' },
     ],
   };
+  // 1.2.1 = 1.2.0 + the pet announcing each Christmas item reliably: same card for whoever comes from 1.1.x.
+  NOTES['1.2.1'] = { ...NOTES['1.2.0'], texts: '1.2.0' };
 
   let pending = null; // version waiting for its card
   let open = false;

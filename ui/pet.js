@@ -794,11 +794,19 @@ const evSet = (k, v) => { try { localStorage.setItem(`${EV_KEY}.${k}`, String(v)
 const localDay = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 
 /** Says the right event bubble, if any, when Tapomo is free to talk. */
+let eventRetry = null;
+/** Tapomo is busy talking: try again shortly (an item won while another bubble is up must not wait 10 minutes). */
+function retryEventSay() {
+  if (eventRetry) return;
+  eventRetry = setTimeout(() => { eventRetry = null; maybeEventSay().catch(console.error); }, 15000);
+}
+
 async function maybeEventSay() {
   const free = wasVisible && !state.paused && !state.asleep && !PetUpdate.waiting && !PetUpdate.busy && !updateVersion && $('bubble').hidden;
-  if (!free) return;
+  if (!free) return retryEventSay();
   const ev = await Events.load();
-  if (!ev || !$('bubble').hidden) return;
+  if (!ev) return;
+  if (!$('bubble').hidden) return retryEventSay();
   const year = String(ev.year);
   if (ev.done && evGet('unlocked') !== year) {
     evSet('unlocked', year);
