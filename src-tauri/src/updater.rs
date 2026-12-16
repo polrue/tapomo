@@ -19,6 +19,8 @@ const CHECK_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
 /// A silent update only installs after this long without a keystroke.
 const IDLE_BEFORE_INSTALL: Duration = Duration::from_secs(2 * 60);
 const IDLE_POLL: Duration = Duration::from_secs(15);
+/// How long the pet shows «Instalando…» before the installer closes the app.
+const INSTALL_NOTICE: Duration = Duration::from_millis(1500);
 
 #[derive(Serialize)]
 pub struct UpdateInfo {
@@ -200,12 +202,23 @@ async fn download_and_install(app: &AppHandle) -> CmdResult<()> {
     };
     log::info!("downloading update {}", update.version);
     let mut downloaded = 0u64;
+    let mut last_step = u64::MAX;
     let progress_app = app.clone();
     let bytes = update
         .download(
             move |chunk, total| {
                 downloaded += chunk as u64;
-                let _ = progress_app.emit("tapomo://update-progress", Progress { downloaded, total });
+                // The download arrives in hundreds of small chunks: one event per chunk floods the pet
+                // window (the bar froze at 0 % on a 6 MB installer). Emit only when the whole percent
+                // changes, or every 256 KB when the server gives no size.
+                let step = match total {
+                    Some(t) if t > 0 => downloaded.saturating_mul(100) / t,
+                    _ => downloaded / (256 * 1024),
+                };
+                if step != last_step {
+                    last_step = step;
+                    let _ = progress_app.emit("tapomo://update-progress", Progress { downloaded, total });
+                }
             },
             || {},
         )
@@ -216,6 +229,9 @@ async fn download_and_install(app: &AppHandle) -> CmdResult<()> {
         })?;
     log::info!("installing update {}", update.version);
     emit_state(&app, "installing", None);
+    // The installer closes Tapomo right away: give the pet a moment to show «Instalando… Tapomo se
+    // reiniciará», or it just vanishes and looks broken.
+    tokio::time::sleep(INSTALL_NOTICE).await;
     update.install(bytes).map_err(|e| {
         log::error!("update install failed: {e}");
         e.to_string()

@@ -123,7 +123,7 @@ const PetNotice = (() => {
   function onProgress(p) {
     if (!busy || !p) return;
     const pct = p.total ? Math.max(0, Math.min(100, Math.round((p.downloaded / p.total) * 100))) : null;
-    if (pct === null) return showProgress(t('update.downloading_plain'), false);
+    if (pct === null) return showProgress(t('update.downloading_plain'), true); // size unknown: keep the stripes
     showProgress(pct >= 100 ? t('update.installing') : t('update.downloading', { p: pct }), pct >= 100);
     if (pct < 100) prog.fill.style.width = `${pct}%`;
   }
@@ -150,8 +150,9 @@ const PetNotice = (() => {
       case 'downloading':
         busy = true;
         showParcel();
-        showProgress(t('update.downloading_plain'), false);
-        if (prog) prog.fill.style.width = '0%';
+        // Moving stripes until the first real percent arrives (the updater checks again before
+        // downloading): a bar stuck at 0 % looks broken.
+        showProgress(t('update.downloading_plain'), true);
         break;
       case 'installing':
         busy = true;
