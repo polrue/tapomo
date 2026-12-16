@@ -181,6 +181,7 @@
   "pet.update.title": "Ja sóc la {v}!",
   "pet.update.sub": "Mira les novetats",
   "pet.update.found": "Hi ha una versió nova! Botó dret → Actualitza",
+  "pet.update.click": "Hi ha una versió nova! Actualitza'm amb el botó dret, o fes doble clic per obrir el Tapomo.",
   "pet.update.failed": "Ara no he pogut actualitzar. Prova-ho més tard.",
   "pet.hide.setting": "Estic amagat 🙈",
   "pet.hide.setting.btn": "Surt!",

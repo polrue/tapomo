@@ -16,6 +16,7 @@ const CLICK_MS = 350; // a press shorter than this that barely moves is a click
 const CLICK_PX = 4;
 const DBLCLICK_MS = 250; // a second click within this opens the main window instead of showing a tip
 const HINT_MS = 3500;
+const UPDATE_FIRST_IDLE_MS = 20000; // with an update waiting, the first click after this long without clicks talks about it
 const UPDATE_BUBBLE_MS = 9000; // how long «¡Me he actualizado!» waits for a click
 const RECORD_JUMP_MS = 900; // length of the new-record jump; the crown appears right after it
 // When typing stops the bar eases down to 0 (exponential, tau 2.5 s, ~8 s in all), and the
@@ -589,8 +590,13 @@ function startDrag() {
 }
 
 /** Click on Tapomo: a small happy hop and a personalised, always positive tip. */
+let lastClickAt = 0;
+
 async function onClick() {
   if (state.paused) return;
+  const now = Date.now();
+  const updateFirst = PetNotice.available && now - lastClickAt > UPDATE_FIRST_IDLE_MS;
+  lastClickAt = now;
   if (state.asleep) {
     state.asleep = false;
     renderFace();
@@ -600,6 +606,7 @@ async function onClick() {
     Mascot.jump(svg, { big: false });
     celebrate(1); // small burst with the happy hop (rate-limited)
   }
+  if (updateFirst) return sayText(t('pet.update.click'), TIP_MS, false, true);
   try {
     const tip = await invoke('get_pet_tip', { lang: current });
     if (tip && tip.key) sayText(t(tip.key, tip.vars), TIP_MS, false, true);

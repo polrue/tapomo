@@ -176,6 +176,8 @@ const PetNotice = (() => {
     onState,
     onProgress,
     maybeSay,
+    /** A newer version is waiting (not already downloading): the first click after a pause talks about it. */
+    get available() { return !!version && !busy; },
     /** A key was pressed: Tapomo puts the parcel down, and takes it again in the next pause. */
     typing() {
       if (!node || !version) return;

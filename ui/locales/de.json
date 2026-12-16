@@ -181,6 +181,7 @@
   "pet.update.title": "Jetzt auf {v}!",
   "pet.update.sub": "Sieh dir die Neuerungen an",
   "pet.update.found": "Es gibt eine neue Version! Rechtsklick → Aktualisieren",
+  "pet.update.click": "Es gibt eine neue Version! Rechtsklick zum Aktualisieren, oder Doppelklick, um Tapomo zu öffnen.",
   "pet.update.failed": "Das Update hat gerade nicht geklappt. Versuch es später noch mal.",
   "pet.hide.setting": "Ich verstecke mich 🙈",
   "pet.hide.setting.btn": "Komm raus!",
