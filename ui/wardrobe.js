@@ -964,7 +964,13 @@
   // ------------------------------------------------------------------ state + mounting
   const state = { skin: 'clasico', acc: [], style: 'bold', hair: HAIR_DEFAULT };
   const POSE = 'auto'; // musculitos: relaxed, flexing on happy faces and celebrations
-  const mounted = new Set();
+  // Weak references: a Tapomo that left the page (a closed toast, a rebuilt grid) must be free to go.
+  const mountedRefs = new Set();
+  const mounted = {
+    add: (svg) => mountedRefs.add(new WeakRef(svg)),
+    forEach: (fn) => mountedRefs.forEach((ref) => { const svg = ref.deref(); if (svg) fn(svg); else mountedRefs.delete(ref); }),
+    drop: (svg) => mountedRefs.forEach((ref) => { if (ref.deref() === svg) mountedRefs.delete(ref); }),
+  };
   let uid = 0;
 
   function decorate(svg) {
@@ -1116,7 +1122,7 @@
   function paintAll(fresh) {
     mounted.forEach((svg) => {
       if (svg.isConnected) svg.__rwSeen = true;
-      else if (svg.__rwSeen) { mounted.delete(svg); return; } // gone from the page: stop tracking
+      else if (svg.__rwSeen) { mounted.drop(svg); return; } // gone from the page: stop tracking
       if (!svg.__rwFixed) paint(svg, state, true, fresh);
     });
   }

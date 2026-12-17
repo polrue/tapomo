@@ -309,6 +309,13 @@ const Progress = (() => {
     paintWardrobe();
   }
 
+  /** Closed wardrobe: its ~60 thumbnails (about 20k nodes and their endless animations) go; reopening rebuilds them. */
+  function dropWardrobe() {
+    wardrobeBuilt = false;
+    thumbStyle = null;
+    for (const id of ['wd-skins', 'wd-accs', 'wd-event']) $(id).replaceChildren();
+  }
+
   function paintWardrobe() {
     if (!wardrobeBuilt || !st) return;
     const look = Wardrobe.get();
@@ -668,6 +675,7 @@ const Progress = (() => {
     $('ch-ask-no').addEventListener('click', () => answerAsk(false));
     $('wardrobe').addEventListener('toggle', () => {
       if ($('wardrobe').open && !wardrobeBuilt) buildWardrobe();
+      else if (!$('wardrobe').open && wardrobeBuilt) dropWardrobe();
     });
     document.querySelectorAll('input[name="wd-style"]').forEach((r) =>
       r.addEventListener('change', () => r.checked && saveLook({ ...Wardrobe.get(), style: r.value }).catch(showError))

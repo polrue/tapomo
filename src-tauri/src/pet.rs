@@ -296,7 +296,11 @@ fn poll_once(app: &AppHandle, last_cursor: &mut (i32, i32), last_sent: &mut Inst
     if rt.hover.swap(inside, Ordering::Relaxed) != inside {
         let _ = app.emit_to(LABEL, "tapomo://pet-hover", inside);
     }
-    if cur != *last_cursor && last_sent.elapsed() >= CURSOR_EVERY {
+    // The eyes only follow the direction: far from Tapomo a small move changes nothing visible, so it is
+    // not worth waking the page (each event costs it a style pass). Threshold ~1/30 of the distance.
+    let moved = (f64::from(cur.0) - f64::from(last_cursor.0)).hypot(f64::from(cur.1) - f64::from(last_cursor.1)); // first time: last is i32::MIN
+    let away = f64::from(rel.0 - (rect.2 - rect.0) / 2).hypot(f64::from(rel.1 - (rect.3 - rect.1) / 2));
+    if moved >= (away / 30.0).max(3.0) && last_sent.elapsed() >= CURSOR_EVERY {
         *last_cursor = cur;
         *last_sent = Instant::now();
         let scale = if hit.scale > 0.0 { hit.scale } else { 1.0 };

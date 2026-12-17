@@ -427,6 +427,8 @@ const Mascot = (() => {
     clearTimeout(svg.__blink);
     const next = () => {
       svg.__blink = setTimeout(() => {
+        // A mascot removed from the page stops here: a live timer would keep it (and its ~300 nodes) in memory forever.
+        if (!svg.isConnected) { svg.__blink = 0; return; }
         blink(svg);
         next();
       }, dur(2500 + Math.random() * 3500));
@@ -636,7 +638,9 @@ const Mascot = (() => {
   /** Looks toward a point given in client (viewport) px. */
   function lookAtPoint(svg, cx, cy) {
     if (svg.classList.contains('hover') || svg.dataset.eyes === 'closed') return look(svg, 0, svg.dataset.eyes === 'closed' ? 0 : -1);
-    const r = svg.getBoundingClientRect();
+    const now = performance.now();
+    if (!svg.__lookBox || now - svg.__lookBox.at > 500) svg.__lookBox = { at: now, r: svg.getBoundingClientRect() };
+    const r = svg.__lookBox.r;
     if (!r.width) return;
     const dx = cx - (r.left + (r.width * 80) / 160);
     const dy = cy - (r.top + (r.height * 84) / 160);
