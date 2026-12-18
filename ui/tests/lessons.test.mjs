@@ -179,8 +179,8 @@ test('path: the next lesson opens with bronze and 2 stars; done lessons never lo
 
 test('tier targets: 70/85/90 % of the everyday pace under the lesson ceilings (same as tapomo-core)', () => {
   assert.deepEqual([0, 1, 2].map((t) => L.tierTarget(15, false, 20, t)), [14, 17, 18]);
-  assert.deepEqual([0, 1, 2].map((t) => L.tierTarget(15, false, 60, t)), [15, 20, 24], 'ceilings: base, ×1.3, ×1.6');
-  assert.deepEqual([0, 2].map((t) => L.tierTarget(12, true, 60, t)), [10, 15], 'gradual lessons: 0.8 × the ceilings');
+  assert.deepEqual([0, 1, 2].map((t) => L.tierTarget(15, false, 60, t)), [15, 24, 29], 'ceilings: base, ×1.6, ×1.9');
+  assert.deepEqual([0, 2].map((t) => L.tierTarget(12, true, 60, t)), [10, 18], 'gradual lessons: 0.8 × the ceilings');
   assert.equal(L.tierTarget(20, false, null, 0), 14, 'unknown pace: the unit base stands in');
   assert.equal(L.tierTarget(20, false, 0, 1), 17);
   assert.equal(L.tierTarget(12, false, 3, 2), 5, 'never below 5');

@@ -132,7 +132,7 @@ const LessonLogic = (() => {
   // these drive the page. `s` is a lesson's best stars per tier, `[Inicial, Intermedio, Difícil]`.
   const TIERS = 3;
   const TIER_SHARE = [0.7, 0.85, 0.9];
-  const TIER_CEILING = [1, 1.3, 1.6];
+  const TIER_CEILING = [1, 1.6, 1.9]; // 2026-12-18: silver should cost, gold a bit more (was 1.3 / 1.6)
   /** The gradual first lessons (two, three, four letters) ask for less speed. */
   const GRADUAL = ['home-1a', 'home-1b', 'home-1'];
 
@@ -165,7 +165,7 @@ const LessonLogic = (() => {
   }
 
   /** Target pace of a tier: 70 / 85 / 90 % of the everyday speed (the unit base while unknown), capped
-   * at the base × 1 / 1.3 / 1.6 (× 0.8 for the gradual lessons), at least 5 wpm. */
+   * at the base × 1 / 1.6 / 1.9 (× 0.8 for the gradual lessons), at least 5 wpm. */
   function tierTarget(base, gradual, everyday, tier) {
     const t = Math.min(Math.max(tier, 0), TIERS - 1);
     const ceiling = base * TIER_CEILING[t] * (gradual ? 0.8 : 1);
