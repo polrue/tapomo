@@ -799,6 +799,7 @@ const Lessons = (() => {
   // them grows once the exercise is laid out (as far as the screen allows; it never shrinks).
   const LESSON_MIN_W = 900;
   function fitWindow() {
+    $('ls-kb').style.maxWidth = '';
     window.scrollTo(0, 0);
     // After the sticky header has settled back to its full size (200 ms transition).
     setTimeout(async () => {
@@ -809,8 +810,28 @@ const Lessons = (() => {
       const need = Math.ceil(bottom + window.scrollY + 16);
       if (need <= window.innerHeight && window.innerWidth >= LESSON_MIN_W) return;
       await invoke('fit_window', { width: LESSON_MIN_W, height: need }).catch(() => {});
-      // A small screen may still not hold it all: then keep the keyboard in view.
-      setTimeout(() => { if (need > window.innerHeight) window.scrollTo(0, need - window.innerHeight); }, 120);
+      // A small screen may still not hold it all: the text comes first (scroll it up under the header),
+      // and the keyboard shrinks (down to 60 %) to fit below it.
+      setTimeout(() => { if (need > window.innerHeight) fitSmallScreen(); }, 120);
+    }, 260);
+  }
+
+  function fitSmallScreen() {
+    if ($('ls-run').hidden) return;
+    const head = document.querySelector('.sticky-head');
+    const top = () => document.querySelector('.ls-progress').getBoundingClientRect().top + window.scrollY - (head ? head.getBoundingClientRect().height : 0) - 8;
+    window.scrollTo(0, Math.max(0, top()));
+    // Again once the header has shrunk on scroll (200 ms transition), then size the keyboard.
+    setTimeout(() => {
+      if ($('ls-run').hidden) return;
+      window.scrollTo(0, Math.max(0, top()));
+      const kb = $('ls-kb');
+      const r = kb.getBoundingClientRect();
+      let bottom = r.bottom;
+      for (const n of kb.querySelectorAll('*')) bottom = Math.max(bottom, n.getBoundingClientRect().bottom);
+      const room = window.innerHeight - r.top - 12;
+      const k = Math.max(0.6, Math.min(1, room / (bottom - r.top)));
+      if (k < 1) kb.style.maxWidth = `${Math.floor(r.width * k)}px`;
     }, 260);
   }
 

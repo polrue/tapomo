@@ -117,11 +117,11 @@ pub fn path_open(stars: &[TierStars], legacy: &[bool]) -> Vec<bool> {
 
 /// Share of the everyday speed each tier asks for, and its ceiling as a multiple of the unit base.
 pub const TIER_SHARE: [f64; TIERS] = [0.70, 0.85, 0.90];
-pub const TIER_CEILING: [f64; TIERS] = [1.0, 1.3, 1.6];
+pub const TIER_CEILING: [f64; TIERS] = [1.0, 1.6, 1.9]; // same as ui/lesson-logic.js (2026-12-18, was 1.3 / 1.6)
 /// The gradual lessons' ceilings are this share of the normal ones.
 pub const GRADUAL_CEILING: f64 = 0.8;
 
-/// Highest target a tier may ask for: the unit base × 1 / 1.3 / 1.6 (× 0.8 for the gradual lessons).
+/// Highest target a tier may ask for: the unit base × 1 / 1.6 / 1.9 (× 0.8 for the gradual lessons).
 pub fn tier_ceiling(base: f64, gradual: bool, tier: usize) -> f64 {
     base * TIER_CEILING[tier.min(TIERS - 1)] * if gradual { GRADUAL_CEILING } else { 1.0 }
 }
@@ -187,11 +187,11 @@ mod tests {
         assert_eq!(tier_target(15.0, false, Some(20.0), 1), 17.0);
         assert_eq!(tier_target(15.0, false, Some(20.0), 2), 18.0);
         assert_eq!(tier_target(15.0, false, Some(60.0), 0), 15.0, "ceiling = base");
-        assert_eq!(tier_target(15.0, false, Some(60.0), 1), 20.0, "ceiling = base × 1.3 (19.5)");
-        assert_eq!(tier_target(15.0, false, Some(60.0), 2), 24.0);
+        assert_eq!(tier_target(15.0, false, Some(60.0), 1), 24.0, "ceiling = base × 1.6");
+        assert_eq!(tier_target(15.0, false, Some(60.0), 2), 29.0, "ceiling = base × 1.9 (28.5)");
         // Gradual home lessons: 0.8 × those ceilings.
         assert_eq!(tier_target(12.0, true, Some(60.0), 0), 10.0);
-        assert_eq!(tier_target(12.0, true, Some(60.0), 2), 15.0);
+        assert_eq!(tier_target(12.0, true, Some(60.0), 2), 18.0);
         // Unknown everyday speed: the unit base stands in for it.
         assert_eq!(tier_target(20.0, false, None, 0), 14.0);
         assert_eq!(tier_target(20.0, false, Some(0.0), 1), 17.0);
