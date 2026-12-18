@@ -266,12 +266,12 @@ const Lessons = (() => {
 
   /** Text of a path lesson in its tier (1.2.0). Inicial: the usual text. Intermedio: 1.5× as long and,
    * where the known letters make enough real words, words mixed into the drill. Difícil: the same, plus
-   * capitals and punctuation once earlier units taught them. */
+   * capitals and punctuation once earlier units taught them, and twice as long as Inicial. */
   function tierText(lesson, lay, seed) {
     const tier = lesson.tier || 0;
     const base = textFor(lesson, lay, seed);
     if (!tier || !lesson.path) return base;
-    const len = Math.round(base.length * 1.5);
+    const len = Math.round(base.length * (tier === 2 ? 2 : 1.5));
     const r = rng(seed + 7 * tier);
     let tokens;
     if (MIXABLE.includes(lesson.kind)) {
@@ -1066,12 +1066,19 @@ const Lessons = (() => {
     $('ls-same').onclick = () => start(again, done.seed);
     $('ls-again').onclick = () => start(again);
     $('ls-back').onclick = () => renderMap();
+    // Three stars open the next tier (silver, gold): offer it next to «Siguiente lección».
+    const up = !timed && lesson.path && saved.stars >= 3 && tier < 2 ? { ...lesson, tier: tier + 1 } : null;
+    $('ls-up').hidden = !up;
+    if (up) {
+      $('ls-up').textContent = t('lessons.try_tier', { medal: medalName(up.tier) });
+      $('ls-up').onclick = () => start(up);
+    }
     const big = timed ? sprint.record : saved.stars === 3 || medal;
     Mascot.jump($('mascot'), { big });
     // The support card keeps its 0.x moments (a record, three stars), not every new medal.
     if (timed ? sprint.record : saved.stars === 3) setTimeout(() => Support.happyMoment(progress.lessons.length >= 5 ? 7 : 0), 1200);
     Mascot.setFace($('mascot'), { eyes: big ? 'sparkle' : 'round', mouth: 'big' });
-    (next ? $('ls-next') : $('ls-again')).focus();
+    (next ? $('ls-next') : up ? $('ls-up') : $('ls-again')).focus();
   }
 
   // ------------------------------------------------------------- the view

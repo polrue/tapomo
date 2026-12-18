@@ -578,6 +578,7 @@
   "lessons.tip.new_best": "El teu millor resultat en aquesta lliçó!",
   "lessons.back": "Totes les lliçons",
   "lessons.next": "Lliçó següent",
+  "lessons.try_tier": "Provar el nivell {medal}",
   "gloss.lessons.t": "Lliçons",
   "gloss.lessons.d": "Exercicis curts per escriure sense mirar el teclat, fila a fila. A les lliçons el text és de Tapomo, així que sí que es desa quines tecles falles, només de les lliçons. El que escrius al dia a dia continua sense desar-se mai.",
   "keyboard.aria": "Teclat en pantalla",

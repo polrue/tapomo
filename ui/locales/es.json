@@ -578,6 +578,7 @@
   "lessons.tip.new_best": "¡Tu mejor resultado en esta lección!",
   "lessons.back": "Todas las lecciones",
   "lessons.next": "Siguiente lección",
+  "lessons.try_tier": "Probar el nivel de {medal}",
   "gloss.lessons.t": "Lecciones",
   "gloss.lessons.d": "Ejercicios cortos para escribir sin mirar el teclado, fila a fila. En las lecciones el texto es de Tapomo, así que sí se guarda qué teclas se fallan, solo de las lecciones. Lo que escribes en el día a día sigue sin guardarse nunca.",
   "keyboard.aria": "Teclado en pantalla",

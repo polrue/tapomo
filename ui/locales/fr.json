@@ -578,6 +578,7 @@
   "lessons.tip.new_best": "Ton meilleur résultat dans cette leçon !",
   "lessons.back": "Toutes les leçons",
   "lessons.next": "Leçon suivante",
+  "lessons.try_tier": "Essayer le niveau {medal}",
   "gloss.lessons.t": "Leçons",
   "gloss.lessons.d": "De courts exercices pour taper sans regarder le clavier, rangée par rangée. Dans les leçons, le texte est celui de Tapomo, donc les touches que tu manques sont enregistrées, seulement pour les leçons. Ce que tu tapes au quotidien n'est toujours jamais enregistré.",
   "keyboard.aria": "Clavier à l'écran",

@@ -578,6 +578,7 @@
   "lessons.tip.new_best": "Dein bestes Ergebnis in dieser Lektion!",
   "lessons.back": "Alle Lektionen",
   "lessons.next": "Nächste Lektion",
+  "lessons.try_tier": "{medal}-Stufe probieren",
   "gloss.lessons.t": "Lektionen",
   "gloss.lessons.d": "Kurze Übungen, um ohne Blick auf die Tastatur zu tippen, Reihe für Reihe. In den Lektionen stammt der Text von Tapomo, deshalb wird gespeichert, welche Tasten du verfehlst, nur für die Lektionen. Was du im Alltag tippst, wird weiterhin nie gespeichert.",
   "keyboard.aria": "Bildschirmtastatur",
