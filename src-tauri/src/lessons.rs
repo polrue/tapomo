@@ -156,16 +156,21 @@ pub fn save(conn: &Connection, run: &LessonRun) -> rusqlite::Result<Saved> {
         // Keys per lesson, tier and layout. The 0.4 key (`lesson:<layout>:<id>`, the first accurate
         // run) stands for an Inicial medal already paid, so old progress is never paid twice.
         let medal_key = format!("lesson:{layout}:{id}:t{tier}");
+        let two_key = format!("{medal_key}:2");
         let three_key = format!("{medal_key}:3");
         let pay_medal = new_medal && !paid(conn, &medal_key)? && !(tier == 0 && paid(conn, &format!("lesson:{layout}:{id}"))?);
+        let pay_two = stars >= 2 && before[tier] < 2 && !paid(conn, &two_key)?;
         let pay_three = stars == 3 && before[tier] < 3 && !paid(conn, &three_key)?;
         if pay_medal {
             one_off.push((medal_key, core::MEDAL_XP[tier]));
         }
+        if pay_two {
+            one_off.push((two_key, core::TIER_TWO_STARS_XP));
+        }
         if pay_three {
             one_off.push((three_key, core::TIER_THREE_STARS_XP));
         }
-        core::tier_xp(tier, pay_medal, pay_three).1
+        core::tier_xp(tier, pay_medal, pay_two, pay_three).1
     } else {
         let accurate_before: bool = conn
             .query_row("SELECT 1 FROM lesson_results WHERE lesson_id = ?1 AND layout = ?2 AND accuracy >= ?3", params![id, layout, core::TWO_STARS], |_| Ok(()))
@@ -436,13 +441,13 @@ mod tests {
         // top-1: base 15, no everyday speed yet → targets 11 / 13 / 14 (70 / 85 / 90 % of the base).
         assert_eq!(short(&save(&c, &tier_run("top-1", 0, 0.90, 30.0)).unwrap()), (1, 20, 0, true), "bronze: 20 XP");
         let b = save(&c, &tier_run("top-1", 0, 0.99, 30.0)).unwrap();
-        assert_eq!((short(&b), b.best_before, b.target_wpm), ((3, 10, 0, false), 1, 11.0), "first 3 stars in the tier: +10");
+        assert_eq!((short(&b), b.best_before, b.target_wpm), ((3, 15, 0, false), 1, 11.0), "first 2 and 3 stars in the tier: +5 +10");
         assert_eq!(short(&save(&c, &tier_run("top-1", 0, 0.99, 30.0)).unwrap()), (3, 5, 0, false), "a repeat: 5");
-        assert_eq!(short(&save(&c, &tier_run("top-1", 1, 0.96, 30.0)).unwrap()), (2, 30, 1, true), "silver: 30 XP");
+        assert_eq!(short(&save(&c, &tier_run("top-1", 1, 0.96, 30.0)).unwrap()), (2, 35, 1, true), "silver (30) and its first 2 stars (5)");
         // Difícil is still locked (2 stars in Intermedio): the run counts as Intermedio.
         assert_eq!(short(&save(&c, &tier_run("top-1", 2, 0.99, 30.0)).unwrap()), (3, 10, 1, false));
         let g = save(&c, &tier_run("top-1", 2, 0.99, 30.0)).unwrap();
-        assert_eq!((short(&g), g.target_wpm), ((3, 50, 2, true), 14.0), "gold (40) and its three stars (10) at once");
+        assert_eq!((short(&g), g.target_wpm), ((3, 55, 2, true), 14.0), "gold (40), its two (5) and three stars (10) at once");
         let p = progress(&c, "es").unwrap();
         assert_eq!(p.tiers, vec![("top-1".to_string(), [3, 3, 3])]);
         assert_eq!(p.lessons, vec![("top-1".to_string(), 3, 6, 30.0)], "the old summary keeps working (challenges, sprint best)");
@@ -460,11 +465,11 @@ mod tests {
             total += save(&c, &tier_run("bottom-1", 0, 0.5, 10.0)).unwrap().xp;
         }
         let row: i64 = c.query_row("SELECT amount FROM xp_events WHERE kind = 'lessons'", [], |r| r.get(0)).unwrap();
-        assert_eq!(row, 100, "24 repeats × 5, capped at 100");
-        assert_eq!(total, 20 + 100, "the medal plus the capped repeats; capped runs report 0");
+        assert_eq!(row, 120, "24 repeats × 5, capped at 120");
+        assert_eq!(total, 20 + 120, "the medal plus the capped repeats; capped runs report 0");
         assert_eq!(save(&c, &tier_run("bottom-1", 0, 0.5, 10.0)).unwrap().xp, 0);
         // A first pass on the same day still pays.
-        assert_eq!(save(&c, &tier_run("bottom-1", 0, 0.99, 30.0)).unwrap().xp, 10);
+        assert_eq!(save(&c, &tier_run("bottom-1", 0, 0.99, 30.0)).unwrap().xp, 15, "first 2 and 3 stars");
     }
 
     #[test]
@@ -482,7 +487,7 @@ mod tests {
         assert_eq!(short(&save(&c, &tier_run("home-2", 0, 0.9, 10.0)).unwrap()), (1, 5, 0, false), "no bronze again: a repeat");
         assert_eq!(short(&save(&c, &tier_run("home-2", 0, 0.99, 30.0)).unwrap()).1, 10, "the first 3 stars are new");
         assert_eq!(short(&save(&c, &tier_run("home-3", 0, 0.99, 30.0)).unwrap()), (3, 5, 0, false), "3 stars already: a repeat");
-        assert_eq!(short(&save(&c, &tier_run("home-3", 1, 0.99, 30.0)).unwrap()), (3, 40, 1, true), "silver is new");
+        assert_eq!(short(&save(&c, &tier_run("home-3", 1, 0.99, 30.0)).unwrap()), (3, 45, 1, true), "silver is new (30 + 5 + 10)");
         // A key paid without a result row (a deleted row, say) still stops a second bronze.
         c.execute("INSERT INTO xp_events(ts, day, kind, amount) VALUES (0, 1, 'lesson:es:home-4', 10)", []).unwrap();
         assert_eq!(short(&save(&c, &tier_run("home-4", 0, 0.9, 10.0)).unwrap()), (1, 5, 0, true));
@@ -654,7 +659,7 @@ mod tests {
             save(&c, &LessonRun { lesson_id: "pangrams".into(), ..run(0.5, 10.0, vec![]) }).unwrap();
         }
         let xp: i64 = c.query_row("SELECT amount FROM xp_events WHERE kind = 'lessons'", [], |r| r.get(0)).unwrap();
-        assert_eq!(xp, 100);
+        assert_eq!(xp, 120);
     }
 
     #[test]

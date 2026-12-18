@@ -142,21 +142,26 @@ pub fn valid_target(base: f64, gradual: bool, tier: usize, wpm: f64) -> bool {
 
 /// One-off XP the first time a tier's medal is earned (bronze, silver, gold)…
 pub const MEDAL_XP: [u32; TIERS] = [20, 30, 40];
+/// …the first time a tier reaches two stars (2026-12-18: every improvement pays something)…
+pub const TIER_TWO_STARS_XP: u32 = 5;
 /// …and the first time a tier reaches three stars.
 pub const TIER_THREE_STARS_XP: u32 = 10;
-/// A path lesson that earns nothing new: this much, under the daily lesson cap.
-pub const TIER_REPEAT_XP: u32 = 5;
-/// Daily cap on repeat XP (the 'lessons' row): finishing a lesson repeatedly is not a habit.
-pub const LESSON_XP_DAILY_MAX: u32 = LESSON_XP * LESSON_XP_DAILY_CAP;
+/// A path lesson that earns nothing new: this much per tier (harder tiers pay a bit more), under the daily cap.
+pub const TIER_REPEAT_XP: [u32; TIERS] = [5, 6, 8];
+/// Daily cap on repeat XP (the 'lessons' row): finishing a lesson repeatedly is not a habit. 120 since 2026-12-18.
+pub const LESSON_XP_DAILY_MAX: u32 = 120;
 
 /// XP a path lesson run earns before the daily cap: the one-off rewards it reached, else a repeat.
 /// Returns `(one_off, repeat)`; only `repeat` counts against [`LESSON_XP_DAILY_MAX`].
-pub fn tier_xp(tier: usize, first_medal: bool, first_three: bool) -> (u32, u32) {
-    let one_off = if first_medal { MEDAL_XP[tier.min(TIERS - 1)] } else { 0 } + if first_three { TIER_THREE_STARS_XP } else { 0 };
+pub fn tier_xp(tier: usize, first_medal: bool, first_two: bool, first_three: bool) -> (u32, u32) {
+    let tier = tier.min(TIERS - 1);
+    let one_off = if first_medal { MEDAL_XP[tier] } else { 0 }
+        + if first_two { TIER_TWO_STARS_XP } else { 0 }
+        + if first_three { TIER_THREE_STARS_XP } else { 0 };
     if one_off > 0 {
         (one_off, 0)
     } else {
-        (0, TIER_REPEAT_XP)
+        (0, TIER_REPEAT_XP[tier])
     }
 }
 
@@ -240,12 +245,13 @@ mod tests {
 
     #[test]
     fn tier_xp_first_pass_and_repeats() {
-        assert_eq!(tier_xp(0, true, false), (20, 0));
-        assert_eq!(tier_xp(1, true, true), (40, 0));
-        assert_eq!(tier_xp(2, true, false), (40, 0));
-        assert_eq!(tier_xp(2, false, true), (10, 0));
-        assert_eq!(tier_xp(1, false, false), (0, 5));
-        assert_eq!(LESSON_XP_DAILY_MAX, 100);
+        assert_eq!(tier_xp(0, true, false, false), (20, 0));
+        assert_eq!(tier_xp(1, true, true, true), (45, 0));
+        assert_eq!(tier_xp(2, true, false, false), (40, 0));
+        assert_eq!(tier_xp(2, false, false, true), (10, 0));
+        assert_eq!(tier_xp(1, false, true, false), (5, 0), "first two stars");
+        assert_eq!([0, 1, 2].map(|t| tier_xp(t, false, false, false)), [(0, 5), (0, 6), (0, 8)], "repeats");
+        assert_eq!(LESSON_XP_DAILY_MAX, 120);
     }
 
     #[test]
