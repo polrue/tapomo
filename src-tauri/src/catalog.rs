@@ -319,11 +319,22 @@ pub fn tip(conn: &Connection, lang: &str) -> rusqlite::Result<Option<Tip>> {
     build(conn, &id, lang)
 }
 
+/// The description in the UI language: Catalan falls back to Spanish, every other one to English.
+fn text_of(e: &Entry, lang: &str) -> String {
+    let fallback = if lang == "ca" { "es" } else { "en" };
+    e.tip.get(lang).or_else(|| e.tip.get(fallback)).or_else(|| e.tip.get("en")).cloned().unwrap_or_default()
+}
+
+/// Spanish and Catalan users have the Spanish keyboard: they see the Spanish combination.
+fn spanish_keys(lang: &str) -> bool {
+    matches!(lang, "es" | "ca")
+}
+
 fn build(conn: &Connection, id: &str, lang: &str) -> rusqlite::Result<Option<Tip>> {
     let Some(e) = catalogue().entries.iter().find(|e| e.id == id) else { return Ok(None) };
     let since = db::range_start_ms(conn, "today")?;
     // In an Office app in Spanish, show the Spanish combination.
-    let mut label = if lang == "es" { e.label.clone() } else { e.label_en.clone() };
+    let mut label = if spanish_keys(lang) { e.label.clone() } else { e.label_en.clone() };
     if let Some(oc) = e.office.get(office_lang(conn, lang)?) {
         label = oc.label.clone();
     }
@@ -340,7 +351,7 @@ fn build(conn: &Connection, id: &str, lang: &str) -> rusqlite::Result<Option<Tip
             label = o.label.clone();
         }
     }
-    let text = e.tip.get(lang).or_else(|| e.tip.get("en")).cloned().unwrap_or_default();
+    let text = text_of(e, lang);
     Ok(Some(Tip { id: e.id.clone(), label, text, app }))
 }
 
@@ -394,8 +405,8 @@ pub fn album(conn: &Connection, lang: &str) -> rusqlite::Result<Vec<AlbumItem>> 
                     .office
                     .get(olang)
                     .map(|oc| oc.label.clone())
-                    .unwrap_or_else(|| if lang == "es" { e.label.clone() } else { e.label_en.clone() }),
-                text: e.tip.get(lang).or_else(|| e.tip.get("en")).cloned().unwrap_or_default(),
+                    .unwrap_or_else(|| if spanish_keys(lang) { e.label.clone() } else { e.label_en.clone() }),
+                text: text_of(e, lang),
                 category: e.category.clone(),
                 level: level_of(d),
                 days: d,

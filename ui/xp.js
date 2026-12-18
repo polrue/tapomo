@@ -86,7 +86,7 @@ const Progress = (() => {
   }
 
   /** «Ctrl+T en Termius»: app-specific shortcuts say where they work. */
-  const learntKey = (x) => (x.app ? t('ch.learnt.key_in', { keys: x.label, app: x.app }) : x.label);
+  const learntKey = (x) => (x.app ? t('ch.learnt.key_in', { keys: shortcutKeys(x.label), app: x.app }) : shortcutKeys(x.label));
 
   /** Yes/no challenges have no counter; the others show "2 of 3". */
   const counted = (c) => !['beat_avg', 'lesson', 'learnt'].includes(c.id);

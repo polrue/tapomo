@@ -12,7 +12,10 @@
    "level": "basic",
    "tip": {
     "es": "Copia lo seleccionado.",
-    "en": "Copies the selection."
+    "ca": "Copia la selecció.",
+    "en": "Copies the selection.",
+    "fr": "Copie la sélection.",
+    "de": "Kopiert die Auswahl."
    },
    "label_en": "Ctrl+C"
   },
@@ -26,7 +29,10 @@
    "level": "basic",
    "tip": {
     "es": "Pega lo copiado.",
-    "en": "Pastes what you copied."
+    "ca": "Enganxa el que has copiat.",
+    "en": "Pastes what you copied.",
+    "fr": "Colle ce que tu as copié.",
+    "de": "Fügt ein, was du kopiert hast."
    },
    "label_en": "Ctrl+V"
   },
@@ -40,7 +46,10 @@
    "level": "basic",
    "tip": {
     "es": "Corta lo seleccionado para pegarlo en otro sitio.",
-    "en": "Cuts the selection to paste it elsewhere."
+    "ca": "Retalla la selecció per enganxar-la en un altre lloc.",
+    "en": "Cuts the selection to paste it elsewhere.",
+    "fr": "Coupe la sélection pour la coller ailleurs.",
+    "de": "Schneidet die Auswahl aus, um sie woanders einzufügen."
    },
    "label_en": "Ctrl+X"
   },
@@ -54,7 +63,10 @@
    "level": "basic",
    "tip": {
     "es": "Deshace lo último. Tu red de seguridad.",
-    "en": "Undoes the last thing. Your safety net."
+    "ca": "Desfà l'últim que has fet. La teva xarxa de seguretat.",
+    "en": "Undoes the last thing. Your safety net.",
+    "fr": "Annule la dernière action. Ton filet de sécurité.",
+    "de": "Macht das Letzte rückgängig. Dein Sicherheitsnetz."
    },
    "label_en": "Ctrl+Z"
   },
@@ -68,7 +80,10 @@
    "level": "medium",
    "tip": {
     "es": "Rehace lo que deshiciste.",
-    "en": "Redoes what you undid."
+    "ca": "Refà el que havies desfet.",
+    "en": "Redoes what you undid.",
+    "fr": "Rétablit ce que tu avais annulé.",
+    "de": "Stellt wieder her, was du rückgängig gemacht hast."
    },
    "label_en": "Ctrl+Y"
   },
@@ -82,7 +97,10 @@
    "level": "basic",
    "tip": {
     "es": "Selecciona todo de golpe.",
-    "en": "Selects everything at once."
+    "ca": "Selecciona-ho tot d'un cop.",
+    "en": "Selects everything at once.",
+    "fr": "Sélectionne tout d'un coup.",
+    "de": "Markiert alles auf einmal."
    },
    "label_en": "Ctrl+A",
    "except_office": true
@@ -97,7 +115,10 @@
    "level": "basic",
    "tip": {
     "es": "Busca una palabra en la página o el documento.",
-    "en": "Finds a word in the page or document."
+    "ca": "Cerca una paraula a la pàgina o al document.",
+    "en": "Finds a word in the page or document.",
+    "fr": "Cherche un mot dans la page ou le document.",
+    "de": "Sucht ein Wort auf der Seite oder im Dokument."
    },
    "label_en": "Ctrl+F",
    "except_office": true
@@ -112,7 +133,10 @@
    "level": "basic",
    "tip": {
     "es": "Guarda el documento. Mejor a menudo.",
-    "en": "Saves the document. Do it often."
+    "ca": "Desa el document. Millor sovint.",
+    "en": "Saves the document. Do it often.",
+    "fr": "Enregistre le document. Mieux vaut le faire souvent.",
+    "de": "Speichert das Dokument. Lieber öfter."
    },
    "label_en": "Ctrl+S",
    "except_office": true
@@ -127,7 +151,10 @@
    "level": "medium",
    "tip": {
     "es": "Salta palabra a palabra hacia la izquierda.",
-    "en": "Jumps word by word to the left."
+    "ca": "Salta paraula a paraula cap a l'esquerra.",
+    "en": "Jumps word by word to the left.",
+    "fr": "Saute mot par mot vers la gauche.",
+    "de": "Springt Wort für Wort nach links."
    },
    "label_en": "Ctrl+←"
   },
@@ -141,7 +168,10 @@
    "level": "medium",
    "tip": {
     "es": "Salta palabra a palabra hacia la derecha.",
-    "en": "Jumps word by word to the right."
+    "ca": "Salta paraula a paraula cap a la dreta.",
+    "en": "Jumps word by word to the right.",
+    "fr": "Saute mot par mot vers la droite.",
+    "de": "Springt Wort für Wort nach rechts."
    },
    "label_en": "Ctrl+→"
   },
@@ -155,7 +185,10 @@
    "level": "advanced",
    "tip": {
     "es": "Va al principio del documento.",
-    "en": "Goes to the start of the document."
+    "ca": "Va a l'inici del document.",
+    "en": "Goes to the start of the document.",
+    "fr": "Va au début du document.",
+    "de": "Springt an den Anfang des Dokuments."
    },
    "label_en": "Ctrl+Home"
   },
@@ -169,7 +202,10 @@
    "level": "advanced",
    "tip": {
     "es": "Va al final del documento.",
-    "en": "Goes to the end of the document."
+    "ca": "Va al final del document.",
+    "en": "Goes to the end of the document.",
+    "fr": "Va à la fin du document.",
+    "de": "Springt ans Ende des Dokuments."
    },
    "label_en": "Ctrl+End"
   },
@@ -183,7 +219,10 @@
    "level": "basic",
    "tip": {
     "es": "Cambia de ventana sin tocar el ratón.",
-    "en": "Switches window without the mouse."
+    "ca": "Canvia de finestra sense tocar el ratolí.",
+    "en": "Switches window without the mouse.",
+    "fr": "Change de fenêtre sans toucher à la souris.",
+    "de": "Wechselt das Fenster ohne Maus."
    },
    "label_en": "Alt+Tab"
   },
@@ -197,7 +236,10 @@
    "level": "basic",
    "tip": {
     "es": "Abre el Explorador de archivos.",
-    "en": "Opens File Explorer."
+    "ca": "Obre l'Explorador de fitxers.",
+    "en": "Opens File Explorer.",
+    "fr": "Ouvre l'Explorateur de fichiers.",
+    "de": "Öffnet den Datei-Explorer."
    },
    "label_en": "Win+E"
   },
@@ -211,7 +253,10 @@
    "level": "basic",
    "tip": {
     "es": "Muestra el escritorio (y vuelve).",
-    "en": "Shows the desktop (and back)."
+    "ca": "Mostra l'escriptori (i hi torna).",
+    "en": "Shows the desktop (and back).",
+    "fr": "Affiche le bureau (et revient).",
+    "de": "Zeigt den Desktop (und wieder zurück)."
    },
    "label_en": "Win+D"
   },
@@ -225,7 +270,10 @@
    "level": "basic",
    "tip": {
     "es": "Bloquea el ordenador al levantarte.",
-    "en": "Locks the computer when you step away."
+    "ca": "Bloqueja l'ordinador quan t'aixeques.",
+    "en": "Locks the computer when you step away.",
+    "fr": "Verrouille l'ordinateur quand tu te lèves.",
+    "de": "Sperrt den Computer, wenn du aufstehst."
    },
    "label_en": "Win+L"
   },
@@ -239,7 +287,10 @@
    "level": "medium",
    "tip": {
     "es": "Historial del portapapeles: pega algo que copiaste antes.",
-    "en": "Clipboard history: paste something you copied earlier."
+    "ca": "Historial del porta-retalls: enganxa una cosa que vas copiar abans.",
+    "en": "Clipboard history: paste something you copied earlier.",
+    "fr": "Historique du presse-papiers : colle quelque chose que tu as copié plus tôt.",
+    "de": "Zwischenablageverlauf: füge etwas ein, das du früher kopiert hast."
    },
    "label_en": "Win+V"
   },
@@ -253,7 +304,10 @@
    "level": "medium",
    "tip": {
     "es": "Recorta un trozo de pantalla.",
-    "en": "Snips part of the screen."
+    "ca": "Retalla un tros de la pantalla.",
+    "en": "Snips part of the screen.",
+    "fr": "Capture une partie de l'écran.",
+    "de": "Schneidet einen Teil des Bildschirms aus."
    },
    "label_en": "Win+Shift+S"
   },
@@ -267,7 +321,10 @@
    "level": "medium",
    "tip": {
     "es": "Pega la ventana a la mitad izquierda.",
-    "en": "Snaps the window to the left half."
+    "ca": "Ajusta la finestra a la meitat esquerra.",
+    "en": "Snaps the window to the left half.",
+    "fr": "Ancre la fenêtre à la moitié gauche.",
+    "de": "Rastet das Fenster an der linken Hälfte ein."
    },
    "label_en": "Win+←"
   },
@@ -281,7 +338,10 @@
    "level": "medium",
    "tip": {
     "es": "Pega la ventana a la mitad derecha.",
-    "en": "Snaps the window to the right half."
+    "ca": "Ajusta la finestra a la meitat dreta.",
+    "en": "Snaps the window to the right half.",
+    "fr": "Ancre la fenêtre à la moitié droite.",
+    "de": "Rastet das Fenster an der rechten Hälfte ein."
    },
    "label_en": "Win+→"
   },
@@ -295,7 +355,10 @@
    "level": "advanced",
    "tip": {
     "es": "Abre el panel de emojis. 🎉",
-    "en": "Opens the emoji panel. 🎉"
+    "ca": "Obre el tauler d'emojis. 🎉",
+    "en": "Opens the emoji panel. 🎉",
+    "fr": "Ouvre le panneau des emojis. 🎉",
+    "de": "Öffnet das Emoji-Panel. 🎉"
    },
    "label_en": "Win+."
   },
@@ -309,7 +372,10 @@
    "level": "advanced",
    "tip": {
     "es": "Ve todas tus ventanas y escritorios.",
-    "en": "Shows all your windows and desktops."
+    "ca": "Mostra totes les finestres i escriptoris.",
+    "en": "Shows all your windows and desktops.",
+    "fr": "Affiche toutes tes fenêtres et bureaux.",
+    "de": "Zeigt alle deine Fenster und Desktops."
    },
    "label_en": "Win+Tab"
   },
@@ -323,7 +389,10 @@
    "level": "advanced",
    "tip": {
     "es": "Abre el Administrador de tareas.",
-    "en": "Opens Task Manager."
+    "ca": "Obre el Gestor de tasques.",
+    "en": "Opens Task Manager.",
+    "fr": "Ouvre le Gestionnaire des tâches.",
+    "de": "Öffnet den Task-Manager."
    },
    "label_en": "Ctrl+Shift+Esc"
   },
@@ -337,7 +406,10 @@
    "level": "medium",
    "tip": {
     "es": "Cierra la ventana actual.",
-    "en": "Closes the current window."
+    "ca": "Tanca la finestra actual.",
+    "en": "Closes the current window.",
+    "fr": "Ferme la fenêtre actuelle.",
+    "de": "Schließt das aktuelle Fenster."
    },
    "label_en": "Alt+F4"
   },
@@ -357,7 +429,10 @@
    "level": "basic",
    "tip": {
     "es": "Abre una pestaña nueva.",
-    "en": "Opens a new tab."
+    "ca": "Obre una pestanya nova.",
+    "en": "Opens a new tab.",
+    "fr": "Ouvre un nouvel onglet.",
+    "de": "Öffnet einen neuen Tab."
    },
    "label_en": "Ctrl+T"
   },
@@ -377,7 +452,10 @@
    "level": "basic",
    "tip": {
     "es": "Cierra la pestaña.",
-    "en": "Closes the tab."
+    "ca": "Tanca la pestanya.",
+    "en": "Closes the tab.",
+    "fr": "Ferme l'onglet.",
+    "de": "Schließt den Tab."
    },
    "label_en": "Ctrl+W"
   },
@@ -397,7 +475,10 @@
    "level": "medium",
    "tip": {
     "es": "Recupera la pestaña que cerraste sin querer.",
-    "en": "Brings back the tab you closed by mistake."
+    "ca": "Recupera la pestanya que has tancat sense voler.",
+    "en": "Brings back the tab you closed by mistake.",
+    "fr": "Rouvre l'onglet que tu as fermé par erreur.",
+    "de": "Holt den Tab zurück, den du versehentlich geschlossen hast."
    },
    "label_en": "Ctrl+Shift+T"
   },
@@ -417,7 +498,10 @@
    "level": "medium",
    "tip": {
     "es": "Salta a la barra de direcciones.",
-    "en": "Jumps to the address bar."
+    "ca": "Salta a la barra d'adreces.",
+    "en": "Jumps to the address bar.",
+    "fr": "Va dans la barre d'adresse.",
+    "de": "Springt in die Adressleiste."
    },
    "label_en": "Ctrl+L"
   },
@@ -437,7 +521,10 @@
    "level": "medium",
    "tip": {
     "es": "Pasa a la pestaña siguiente.",
-    "en": "Goes to the next tab."
+    "ca": "Passa a la pestanya següent.",
+    "en": "Goes to the next tab.",
+    "fr": "Passe à l'onglet suivant.",
+    "de": "Wechselt zum nächsten Tab."
    },
    "label_en": "Ctrl+Tab"
   },
@@ -456,8 +543,11 @@
    "category": "browser",
    "level": "advanced",
    "tip": {
-    "es": "Agranda la página (Ctrl+- la achica, Ctrl+0 la deja igual).",
-    "en": "Zooms in (Ctrl+- zooms out, Ctrl+0 resets)."
+    "es": "Agranda la página (Ctrl + - la achica, Ctrl + 0 la deja igual).",
+    "ca": "Amplia la pàgina (Ctrl + - la redueix, Ctrl + 0 la deixa com era).",
+    "en": "Zooms in (Ctrl + - zooms out, Ctrl + 0 resets).",
+    "fr": "Agrandit la page (Ctrl + - la réduit, Ctrl + 0 la remet comme avant).",
+    "de": "Vergrößert die Seite (Ctrl + - verkleinert sie, Ctrl + 0 setzt sie zurück)."
    },
    "label_en": "Ctrl++",
    "overrides": {
@@ -487,7 +577,10 @@
    "level": "basic",
    "tip": {
     "es": "Vuelve a la carpeta anterior.",
-    "en": "Goes back to the previous folder."
+    "ca": "Torna a la carpeta anterior.",
+    "en": "Goes back to the previous folder.",
+    "fr": "Revient au dossier précédent.",
+    "de": "Geht zum vorherigen Ordner zurück."
    },
    "label_en": "Alt+←"
   },
@@ -503,7 +596,10 @@
    "level": "medium",
    "tip": {
     "es": "Sube a la carpeta de arriba.",
-    "en": "Goes up to the parent folder."
+    "ca": "Puja a la carpeta de dalt.",
+    "en": "Goes up to the parent folder.",
+    "fr": "Remonte au dossier parent.",
+    "de": "Geht zum übergeordneten Ordner hinauf."
    },
    "label_en": "Alt+↑"
   },
@@ -519,7 +615,10 @@
    "level": "advanced",
    "tip": {
     "es": "Abre las propiedades del archivo seleccionado.",
-    "en": "Opens the selected file's properties."
+    "ca": "Obre les propietats del fitxer seleccionat.",
+    "en": "Opens the selected file's properties.",
+    "fr": "Ouvre les propriétés du fichier sélectionné.",
+    "de": "Öffnet die Eigenschaften der ausgewählten Datei."
    },
    "label_en": "Alt+Enter"
   },
@@ -535,7 +634,10 @@
    "level": "medium",
    "tip": {
     "es": "Muestra u oculta la barra lateral.",
-    "en": "Shows or hides the sidebar."
+    "ca": "Mostra o amaga la barra lateral.",
+    "en": "Shows or hides the sidebar.",
+    "fr": "Affiche ou masque la barre latérale.",
+    "de": "Blendet die Seitenleiste ein oder aus."
    },
    "label_en": "Ctrl+B"
   },
@@ -551,7 +653,10 @@
    "level": "basic",
    "tip": {
     "es": "Abre cualquier archivo escribiendo su nombre.",
-    "en": "Opens any file by typing its name."
+    "ca": "Obre qualsevol fitxer escrivint-ne el nom.",
+    "en": "Opens any file by typing its name.",
+    "fr": "Ouvre n'importe quel fichier en tapant son nom.",
+    "de": "Öffnet jede Datei, indem du ihren Namen eintippst."
    },
    "label_en": "Ctrl+P"
   },
@@ -567,7 +672,10 @@
    "level": "medium",
    "tip": {
     "es": "Muestra u oculta el terminal.",
-    "en": "Shows or hides the terminal."
+    "ca": "Mostra o amaga el terminal.",
+    "en": "Shows or hides the terminal.",
+    "fr": "Affiche ou masque le terminal.",
+    "de": "Blendet das Terminal ein oder aus."
    },
    "label_en": "Ctrl+`"
   },
@@ -583,7 +691,10 @@
    "level": "medium",
    "tip": {
     "es": "Selecciona la siguiente aparición de la palabra.",
-    "en": "Selects the next occurrence of the word."
+    "ca": "Selecciona la propera aparició de la paraula.",
+    "en": "Selects the next occurrence of the word.",
+    "fr": "Sélectionne l'occurrence suivante du mot.",
+    "de": "Markiert das nächste Vorkommen des Wortes."
    },
    "label_en": "Ctrl+D"
   },
@@ -599,7 +710,10 @@
    "level": "advanced",
    "tip": {
     "es": "Borra la línea entera.",
-    "en": "Deletes the whole line."
+    "ca": "Esborra tota la línia.",
+    "en": "Deletes the whole line.",
+    "fr": "Supprime toute la ligne.",
+    "de": "Löscht die ganze Zeile."
    },
    "label_en": "Ctrl+Shift+K"
   },
@@ -614,8 +728,11 @@
    "category": "code",
    "level": "advanced",
    "tip": {
-    "es": "Sube la línea (Alt+↓ la baja).",
-    "en": "Moves the line up (Alt+↓ moves it down)."
+    "es": "Sube la línea (Alt + ↓ la baja).",
+    "ca": "Puja la línia (Alt + ↓ la baixa).",
+    "en": "Moves the line up (Alt + ↓ moves it down).",
+    "fr": "Monte la ligne (Alt + ↓ la descend).",
+    "de": "Verschiebt die Zeile nach oben (Alt + ↓ nach unten)."
    },
    "label_en": "Alt+↑"
   },
@@ -631,7 +748,10 @@
    "level": "basic",
    "tip": {
     "es": "Duplica la capa o la selección.",
-    "en": "Duplicates the layer or selection."
+    "ca": "Duplica la capa o la selecció.",
+    "en": "Duplicates the layer or selection.",
+    "fr": "Duplique le calque ou la sélection.",
+    "de": "Dupliziert die Ebene oder die Auswahl."
    },
    "label_en": "Ctrl+J"
   },
@@ -647,7 +767,10 @@
    "level": "basic",
    "tip": {
     "es": "Transformación libre: escala y gira.",
-    "en": "Free transform: scale and rotate."
+    "ca": "Transformació lliure: escala i gira.",
+    "en": "Free transform: scale and rotate.",
+    "fr": "Transformation libre : redimensionne et pivote.",
+    "de": "Frei transformieren: skalieren und drehen."
    },
    "label_en": "Ctrl+T"
   },
@@ -663,7 +786,10 @@
    "level": "medium",
    "tip": {
     "es": "Ajusta la imagen a la pantalla.",
-    "en": "Fits the image to the screen."
+    "ca": "Ajusta la imatge a la pantalla.",
+    "en": "Fits the image to the screen.",
+    "fr": "Ajuste l'image à l'écran.",
+    "de": "Passt das Bild an den Bildschirm an."
    },
    "label_en": "Ctrl+0"
   },
@@ -680,7 +806,10 @@
    "level": "basic",
    "tip": {
     "es": "Salta a cualquier canal o conversación.",
-    "en": "Jumps to any channel or conversation."
+    "ca": "Salta a qualsevol canal o conversa.",
+    "en": "Jumps to any channel or conversation.",
+    "fr": "Va dans n'importe quel canal ou conversation.",
+    "de": "Springt zu jedem Kanal oder jeder Unterhaltung."
    },
    "label_en": "Ctrl+K"
   },
@@ -694,8 +823,11 @@
    "category": "office",
    "level": "basic",
    "tip": {
-    "es": "Guarda el documento. En Office en español es Ctrl+G.",
-    "en": "Saves the document."
+    "es": "Guarda el documento. En Office en español es Ctrl + G.",
+    "ca": "Desa el document. A l'Office en espanyol és Ctrl + G.",
+    "en": "Saves the document.",
+    "fr": "Enregistre le document. Dans Office en espagnol, c'est Ctrl + G.",
+    "de": "Speichert das Dokument. In spanischem Office ist es Ctrl + G."
    },
    "office": {
     "en": {
@@ -721,7 +853,10 @@
    "level": "basic",
    "tip": {
     "es": "Busca en el documento.",
-    "en": "Finds in the document."
+    "ca": "Cerca al document.",
+    "en": "Finds in the document.",
+    "fr": "Cherche dans le document.",
+    "de": "Sucht im Dokument."
    },
    "office": {
     "en": {
@@ -747,7 +882,10 @@
    "level": "basic",
    "tip": {
     "es": "Selecciona todo el documento.",
-    "en": "Selects the whole document."
+    "ca": "Selecciona tot el document.",
+    "en": "Selects the whole document.",
+    "fr": "Sélectionne tout le document.",
+    "de": "Markiert das ganze Dokument."
    },
    "office": {
     "en": {
@@ -773,7 +911,10 @@
    "level": "basic",
    "tip": {
     "es": "Negrita para lo seleccionado.",
-    "en": "Bold for the selection."
+    "ca": "Negreta per a la selecció.",
+    "en": "Bold for the selection.",
+    "fr": "Met la sélection en gras.",
+    "de": "Fett für die Auswahl."
    },
    "office": {
     "en": {
@@ -799,7 +940,10 @@
    "level": "medium",
    "tip": {
     "es": "Cursiva para lo seleccionado.",
-    "en": "Italic for the selection."
+    "ca": "Cursiva per a la selecció.",
+    "en": "Italic for the selection.",
+    "fr": "Met la sélection en italique.",
+    "de": "Kursiv für die Auswahl."
    },
    "office": {
     "en": {
@@ -825,7 +969,10 @@
    "level": "medium",
    "tip": {
     "es": "Subraya lo seleccionado.",
-    "en": "Underlines the selection."
+    "ca": "Subratlla la selecció.",
+    "en": "Underlines the selection.",
+    "fr": "Souligne la sélection.",
+    "de": "Unterstreicht die Auswahl."
    },
    "office": {
     "en": {
@@ -852,7 +999,10 @@
    "level": "basic",
    "tip": {
     "es": "Abre una pestaña nueva y empieza a escribir para buscar un host.",
-    "en": "Opens a new tab; start typing to search your hosts."
+    "ca": "Obre una pestanya nova i comença a escriure per cercar un amfitrió.",
+    "en": "Opens a new tab; start typing to search your hosts.",
+    "fr": "Ouvre un nouvel onglet ; commence à taper pour chercher un hôte.",
+    "de": "Öffnet einen neuen Tab; tippe los, um einen Host zu suchen."
    },
    "label_en": "Ctrl+T"
   },
@@ -868,7 +1018,10 @@
    "level": "medium",
    "tip": {
     "es": "Abre la paleta de comandos: todas tus pestañas y hosts en un solo sitio.",
-    "en": "Opens the command palette: all your tabs and hosts in one place."
+    "ca": "Obre la paleta d'ordres: totes les pestanyes i amfitrions en un sol lloc.",
+    "en": "Opens the command palette: all your tabs and hosts in one place.",
+    "fr": "Ouvre la palette de commandes : tous tes onglets et hôtes au même endroit.",
+    "de": "Öffnet die Befehlspalette: alle deine Tabs und Hosts an einem Ort."
    },
    "label_en": "Ctrl+K"
   },
@@ -884,7 +1037,10 @@
    "level": "medium",
    "tip": {
     "es": "Salta rápido entre las pestañas abiertas.",
-    "en": "Jumps quickly between your open tabs."
+    "ca": "Salta ràpid entre les pestanyes obertes.",
+    "en": "Jumps quickly between your open tabs.",
+    "fr": "Passe rapidement d'un onglet ouvert à l'autre.",
+    "de": "Springt schnell zwischen deinen offenen Tabs."
    },
    "label_en": "Ctrl+J"
   },
@@ -900,7 +1056,10 @@
    "level": "advanced",
    "tip": {
     "es": "Cambia al terminal anterior del espacio de trabajo.",
-    "en": "Switches to the previous terminal in the workspace."
+    "ca": "Canvia al terminal anterior de l'espai de treball.",
+    "en": "Switches to the previous terminal in the workspace.",
+    "fr": "Passe au terminal précédent de l'espace de travail.",
+    "de": "Wechselt zum vorherigen Terminal im Arbeitsbereich."
    },
    "label_en": "Ctrl+Alt+←"
   },
@@ -916,7 +1075,10 @@
    "level": "advanced",
    "tip": {
     "es": "Cambia al terminal siguiente del espacio de trabajo.",
-    "en": "Switches to the next terminal in the workspace."
+    "ca": "Canvia al terminal següent de l'espai de treball.",
+    "en": "Switches to the next terminal in the workspace.",
+    "fr": "Passe au terminal suivant de l'espace de travail.",
+    "de": "Wechselt zum nächsten Terminal im Arbeitsbereich."
    },
    "label_en": "Ctrl+Alt+→"
   }

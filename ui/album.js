@@ -1,14 +1,39 @@
 // Shortcut trainer, phase B (0.4.3): the tip of the day and the album of shortcuts. Levels come only
 // from using a shortcut on different days; "Ya lo sé" just stops suggesting it.
+/** The keys of a combination: «Ctrl++» → ['Ctrl', '+'], «Ctrl+Shift+T» → ['Ctrl', 'Shift', 'T']. */
+function shortcutKeyList(label) {
+  const keys = [];
+  const parts = String(label || '').split('+');
+  for (let i = 0; i < parts.length; i++) {
+    if (parts[i]) keys.push(parts[i]);
+    else if (i > 0 && i + 1 < parts.length && !parts[i + 1]) { keys.push('+'); i++; } // «++»: the plus key itself
+  }
+  return keys;
+}
+/** As text: «Ctrl + +». */
+const shortcutKeys = (label) => shortcutKeyList(label).join(' + ');
+/** Drawn: one key cap per key, «[Ctrl] + [+]». */
+function shortcutCaps(label, el = document.createElement('span')) {
+  el.classList.add('sc-keys');
+  el.replaceChildren();
+  shortcutKeyList(label).forEach((key, i) => {
+    if (i) el.append(' + ');
+    const k = document.createElement('kbd');
+    k.textContent = key;
+    el.append(k);
+  });
+  el.setAttribute('aria-label', shortcutKeys(label));
+  return el;
+}
+
 const Album = (() => {
   const $ = (id) => document.getElementById(id);
   const LEVELS = ['undiscovered', 'learning', 'getting', 'almost', 'mastered'];
   let built = false;
   let pendingReveal = null; // shortcut ids to scroll to and highlight once the album is drawn
 
-  // The catalogue only has Spanish and English text; Catalan users get Spanish (same keyboard and Office labels),
-  // French and German users get English.
-  const lang = () => (['es', 'ca'].includes(document.documentElement.lang) ? 'es' : 'en');
+  // The UI language; the backend picks the description (Catalan falls back to Spanish, the rest to English).
+  const lang = () => document.documentElement.lang || 'en';
 
   async function refreshTip(range = 'today') {
     const card = $('sc-tip');
@@ -19,7 +44,7 @@ const Album = (() => {
     const tip = await invoke('get_shortcut_tip', { lang: lang() });
     card.hidden = !tip;
     if (!tip) return;
-    $('sc-tip-keys').textContent = tip.label;
+    shortcutCaps(tip.label, $('sc-tip-keys'));
     $('sc-tip-text').textContent = tip.app ? t('album.tip_in', { app: tip.app, text: tip.text }) : tip.text;
     $('sc-tip-known').onclick = async () => {
       await invoke('mark_shortcut_known', { id: tip.id }).catch(showError);
@@ -44,8 +69,7 @@ const Album = (() => {
         li.className = 'al-item';
         li.dataset.level = String(i.level);
         li.dataset.id = i.id;
-        const k = document.createElement('kbd');
-        k.textContent = i.label;
+        const k = shortcutCaps(i.label);
         const txt = document.createElement('span');
         txt.className = 'al-text';
         txt.textContent = i.text;

@@ -205,8 +205,8 @@ pub fn learnt_shortcuts(conn: &Connection, day: i64, settings: &db::Settings) ->
     }
     let mut stmt = conn.prepare("SELECT id FROM shortcut_levels WHERE first_day = ?1 ORDER BY id")?;
     let ids = stmt.query_map([day - 1], |r| r.get::<_, String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
-    // The catalogue only has Spanish and English text (Catalan gets Spanish), as in the album.
-    let lang = if matches!(crate::i18n::resolve(&settings.language), "es" | "ca") { "es" } else { "en" };
+    // Same language as the album (catalog::text_of picks the description, with fallbacks).
+    let lang = crate::i18n::resolve(&settings.language);
     let mut out = Vec::new();
     for id in ids {
         if let Some(tip) = crate::catalog::describe(conn, &id, lang)? {
