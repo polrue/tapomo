@@ -33,6 +33,9 @@ tauri-plugin-notification = "2"
 tauri-plugin-dialog = "2"
 
 [target.'cfg(windows)'.dependencies]
+# Same versions as the WebView2 bindings Tauri uses (wry): to ask a hidden webview for less memory.
+webview2-com = "0.39"
+windows-core-wv2 = { package = "windows-core", version = "0.62" }
 windows-core = "0.58"
 windows = { version = "0.58", features = [
     "implement",

@@ -39,8 +39,34 @@ use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use commands::{AppState, TrayItems};
 use tracker::Shared;
 
+/// A hidden main window asks WebView2 for less memory (it frees or compresses what it can); shown again,
+/// it goes back to normal. Best effort: nothing visible changes and errors are ignored.
+#[cfg(windows)]
+fn webview_memory_low(window: &tauri::WebviewWindow, low: bool) {
+    let _ = window.with_webview(move |wv| {
+        use webview2_com::Microsoft::Web::WebView2::Win32::{
+            ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+        };
+        use windows_core_wv2::Interface;
+        let level = if low { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW } else { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL };
+        // SAFETY: COM calls on the webview's own controller, made on the thread Tauri runs this closure on.
+        unsafe {
+            if let Ok(core) = wv.controller().CoreWebView2() {
+                if let Ok(core19) = core.cast::<ICoreWebView2_19>() {
+                    if let Err(e) = core19.SetMemoryUsageTargetLevel(level) {
+                        log::warn!("webview memory level: {e}");
+                    }
+                }
+            }
+        }
+    });
+}
+#[cfg(not(windows))]
+fn webview_memory_low(_window: &tauri::WebviewWindow, _low: bool) {}
+
 pub(crate) fn show_main(app: &AppHandle) {
     let Some(window) = app.get_webview_window("main") else { return };
+    webview_memory_low(&window, false);
     if let Some(state) = app.try_state::<AppState>() {
         state.shared.window_visible.store(true, Ordering::Relaxed);
     }
@@ -159,6 +185,9 @@ fn main() {
                     return;
                 }
                 let _ = window.hide();
+                if let Some(w) = window.app_handle().get_webview_window("main") {
+                    webview_memory_low(&w, true);
+                }
                 if let Some(state) = window.app_handle().try_state::<AppState>() {
                     state.shared.window_visible.store(false, Ordering::Relaxed);
                 }
@@ -255,6 +284,8 @@ fn main() {
             // stays in the tray; opening Tapomo by hand (Start menu, installer) shows the window.
             if !std::env::args().any(|a| a == "--minimized") && !packaged::launched_at_startup() {
                 show_main(app.handle());
+            } else if let Some(w) = app.get_webview_window("main") {
+                webview_memory_low(&w, true);
             }
             Ok(())
         })
